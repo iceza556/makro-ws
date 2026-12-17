@@ -412,7 +412,7 @@
     $('#branch').value = S.branch;
     const d = D();
     $('#lastUpdate').textContent = d.round ? roundLabel() + ` (ชีต "${d.round.sheet}")` : 'ยังไม่ได้โหลดไฟล์ Excel';
-    $('#roundTxt').textContent = S.file ? `ไฟล์ ${S.file.name} แก้ไขล่าสุด ${fmtDT(S.file.mod)}` : 'เลือกไฟล์ Excel เพื่อเริ่ม';
+    $('#roundTxt').textContent = S.file ? `ไฟล์ ${S.file.name} แก้ไขล่าสุด ${fmtDT(S.file.mod)}` : (odOn() ? 'เข้าสู่ระบบ Microsoft เพื่อเริ่ม' : 'เลือกไฟล์ Excel เพื่อเริ่ม');
   }
   let needPerm = false;   // true เฉพาะตอนเบราว์เซอร์ต้องขออนุญาตอ่านไฟล์อีกครั้ง
   let projPath = null;    // ไฟล์ Excel ในโปรเจกต์ที่กำลังเชื่อมอยู่
@@ -589,7 +589,7 @@
       const on = b.dataset.f === filter; b.className = 'px-2 sm:px-3 py-2 whitespace-nowrap ' + (i ? 'border-l ' : '') + (on?'bg-slate-800 text-white':'bg-white');
     });
     $('#count').textContent = `แสดง ${rows.length} จาก ${base.length} รายการ`;
-    const none = d.products.length ? 'ไม่พบสินค้า' : 'ยังไม่ได้โหลดไฟล์ Excel — กดปุ่ม “📂 เลือกไฟล์ Excel” ด้านบน';
+    const none = d.products.length ? 'ไม่พบสินค้า' : (odOn() ? 'ยังไม่ได้โหลดราคา — กดปุ่ม “' + ICO['👤'] + 'เข้าสู่ระบบ Microsoft” ด้านบน' : 'ยังไม่ได้โหลดไฟล์ Excel — กดปุ่ม “📂 เลือกไฟล์ Excel” ด้านบน');
     let lastCat = null;
     $('#tbody').innerHTML = rows.length ? rows.map(p => {
       const best = st => both(p) && !tie(p) && cheaper(p) === st;
@@ -844,14 +844,15 @@
     odBusy = true;
     try {
       const base = '/shares/' + odShareId(odLink(OD.fileLink)) + '/driveItem';
-      const it = await odGet(base + '?$select=name,eTag,cTag,size'); if (!it) return;
+      const it = await odGet(base + '?$select=name,eTag,cTag,size,lastModifiedDateTime'); if (!it) return;
+      const lm = Date.parse(it.lastModifiedDateTime) || Date.now();   // เวลาแก้ไขล่าสุดของไฟล์บน OneDrive
       const tag = it.cTag || it.eTag;
       if (force || tag !== odTag){
-        const same = !force && S.data && S.file && S.file.name === it.name && S.file.mod === tag;   // ข้อมูลที่เก็บไว้คือไฟล์เวอร์ชันนี้อยู่แล้ว
+        const same = !force && S.data && S.file && S.file.name === it.name && S.file.mod === lm;   // ข้อมูลที่เก็บไว้คือไฟล์เวอร์ชันนี้อยู่แล้ว
         if (!same){
           setStatus('idle', '🔄 กำลังโหลด Excel จาก OneDrive...');
           const buf = await odGet(base + '/content', true); if (!buf) return;
-          applyFile(buf, {name: it.name, lastModified: tag, size: it.size}, force);
+          applyFile(buf, {name: it.name, lastModified: lm, size: it.size}, force);
         }
         odTag = tag;
       }
