@@ -171,7 +171,7 @@
     }
     OD.fileLink = OD.fileLink || saved.f || ''; OD.clientId = OD.clientId || saved.c || ''; if (saved.t) OD.tenant = saved.t;
   } catch(e){}
-  const OD_ENABLED = false;   // ปิดระบบล็อกอิน Microsoft ไว้ก่อน (รอสร้างแอป Entra ใหม่ + IT อนุมัติ) เปลี่ยนเป็น true เพื่อเปิดใช้อีกครั้ง
+  const OD_ENABLED = true;   // เปิดระบบล็อกอิน Microsoft (ใช้เฉพาะเครื่องที่เปิดลิงก์พิเศษ #f=..&c=..&t=..; ลิงก์ธรรมดาใช้ปุ่มเลือกไฟล์) ปิดได้โดยเปลี่ยนเป็น false
   const odOn = () => !!(OD_ENABLED && OD.clientId && OD.fileLink && window.msal);
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
