@@ -162,6 +162,7 @@
   let odApp = null, odAcct = null, odTag = null, odBusy = false;
   // ลิงก์ไฟล์/ID ไม่ต้องใส่ในโค้ด (repo เป็นสาธารณะ): ส่งลิงก์เว็บแบบ #f=...&c=...&t=... ให้ทีมทาง Teams เปิดครั้งแรกแล้วแอปจำไว้ในเครื่อง
   try {
+    if (location.hash === '#local'){ localStorage.removeItem('makroWs.od'); history.replaceState(null, '', location.pathname + location.search); }   // เลิกใช้ล็อกอิน Microsoft ในเครื่องนี้ กลับไปเลือกไฟล์ Excel เอง
     const h = new URLSearchParams(location.hash.slice(1)), saved = JSON.parse(localStorage.getItem('makroWs.od') || '{}');
     if (h.get('f') || h.get('c') || h.get('t')){
       ['f','c','t'].forEach(k => { if (h.get(k)) saved[k] = h.get(k); });
