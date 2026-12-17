@@ -171,6 +171,7 @@
     }
     OD.fileLink = OD.fileLink || saved.f || ''; OD.clientId = OD.clientId || saved.c || ''; if (saved.t) OD.tenant = saved.t;
   } catch(e){}
+  window.addEventListener('hashchange', () => { if (/^#(local|.*[fct]=)/.test(location.hash)) location.reload(); });   // วางลิงก์พิเศษ/#local ในแท็บที่เปิดเว็บอยู่แล้ว เบราว์เซอร์ไม่โหลดหน้าใหม่ จึงสั่งโหลดเอง
   const OD_ENABLED = true;   // เปิดระบบล็อกอิน Microsoft (ใช้เฉพาะเครื่องที่เปิดลิงก์พิเศษ #f=..&c=..&t=..; ลิงก์ธรรมดาใช้ปุ่มเลือกไฟล์) ปิดได้โดยเปลี่ยนเป็น false
   const odOn = () => !!(OD_ENABLED && OD.clientId && OD.fileLink && window.msal);
   const $ = s => document.querySelector(s);
