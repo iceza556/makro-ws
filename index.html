@@ -38,7 +38,6 @@
       <span id="fileStatus" class="rounded-full px-3 py-1 bg-slate-100 text-slate-600"></span>
       <button data-act="connect" id="connectBtn" class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">📂 เลือกไฟล์ Excel</button>
       <button data-act="reload" id="reloadBtn" class="hidden rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">🔄 โหลดใหม่</button>
-      <button data-act="pickLocal" id="pickLocalBtn" class="hidden text-blue-600 hover:underline px-1">หรือเลือกไฟล์ Excel จากเครื่อง</button>
       <input id="fileInput" type="file" accept=".xlsx,.xlsm,.xls" class="hidden">
     </div>
   </header>
@@ -432,7 +431,6 @@
     el.className = 'rounded-full px-3 py-1 ' + cls; setIco(el, msg);
     setIco($('#connectBtn'), odOn() ? (odAcct ? '🔄 โหลดจาก OneDrive' : '👤 เข้าสู่ระบบ Microsoft') : needPerm && fileHandle ? '✅ อนุญาตให้อ่านไฟล์ Excel' : (fileHandle || S.file ? '📂 เปลี่ยนไฟล์ Excel' : '📂 เลือกไฟล์ Excel'));
     $('#reloadBtn').classList.toggle('hidden', !((fileHandle || projPath) && kind === 'ok'));
-    $('#pickLocalBtn').classList.toggle('hidden', !odOn());   // ใช้ทดสอบ/ใช้งานได้โดยไม่ต้องล็อกอิน
   }
 
   // ================= cart =================
@@ -943,7 +941,6 @@
     const id = b.dataset.id, a = b.dataset.act, it = id && cart().find(i => !i.missing && i.id === id);   // ปุ่มของรายการปกติ ไม่แตะรายการสีเทาที่รหัสซ้ำกัน
     switch(a){
       case 'connect': connect(); break;
-      case 'pickLocal': $('#fileInput').click(); break;
       case 'reload': projPath ? projLoad(true) : check(true); break;
       case 'order': addToCart(id); break;
       case 'inc': if (it){ it.qty = r3(it.qty + 1); save(); renderCart(); } break;
@@ -991,7 +988,7 @@
     else { let d = null; try { d = await idb('readonly', s => s.get('data')); } catch(e){}
       if (!S.data) S.data = d || null; }                                  // ถ้าระหว่างรอ ผู้ใช้เลือกไฟล์ไปแล้ว ไม่เอาข้อมูลเก่าทับ
     if (S.file && S.file.name === 'ข้อมูลตัวอย่าง.xlsx'){   // ล้างข้อมูลตัวอย่างที่เคยเปิดดูไว้ในเครื่อง
-      S.data = null; S.file = null; try { await idb('readwrite', s => s.delete('data')); } catch(e){}
+      S.data = null; S.file = null; S.carts = {}; try { await idb('readwrite', s => s.delete('data')); } catch(e){}
     }
     relinkCarts(); save();
     renderAll();
