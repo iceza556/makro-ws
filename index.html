@@ -36,7 +36,7 @@
     <p class="text-sm text-slate-600">ราคาอัปเดตล่าสุด: <b id="lastUpdate"></b> <span class="text-slate-400">(<span id="roundTxt"></span>)</span> <button data-act="goHist" class="ml-1 whitespace-nowrap text-blue-600 hover:underline">ดูประวัติราคา ↓</button></p>
     <div class="flex flex-wrap items-center gap-2 text-sm">
       <span id="fileStatus" class="rounded-full px-3 py-1 bg-slate-100 text-slate-600"></span>
-      <button data-act="connect" id="connectBtn" class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-0.125em;margin-right:.35em"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>เลือกไฟล์ Excel</button>
+      <button data-act="connect" id="connectBtn" class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">📂 เลือกไฟล์ Excel</button>
       <button data-act="reload" id="reloadBtn" class="hidden rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">🔄 โหลดใหม่</button>
       <button data-act="pickLocal" id="pickLocalBtn" class="hidden text-blue-600 hover:underline px-1">หรือเลือกไฟล์ Excel จากเครื่อง</button>
       <input id="fileInput" type="file" accept=".xlsx,.xlsm,.xls" class="hidden">
@@ -417,13 +417,12 @@
   }
   let needPerm = false;   // true เฉพาะตอนเบราว์เซอร์ต้องขออนุญาตอ่านไฟล์อีกครั้ง
   let projPath = null;    // ไฟล์ Excel ในโปรเจกต์ที่กำลังเชื่อมอยู่
-  // ไอคอนขาวดำ (เส้น สีตามตัวอักษร) แทนอิโมจิ 👤 ⚠️ ✅ 🔄 📂 ⇄ ในแถบสถานะ ปุ่ม ป้าย และข้อความเด้ง
+  // ไอคอนขาวดำ (เส้น สีตามตัวอักษร) แทนอิโมจิ 👤 ⚠️ ✅ 🔄 ⇄ ในแถบสถานะ ปุ่ม ป้าย และข้อความเด้ง
   const ICO = (d => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-0.125em;margin-right:.35em">' + v + '</svg>'])))({
     '👤': '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',
     '⚠️': '<path d="M12 3 2 21h20Z"/><path d="M12 10v4"/><path d="M12 17.5h.01"/>',
     '✅': '<path d="m5 12 5 5 9-10"/>',
     '🔄': '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>',
-    '📂': '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
     '⇄': '<path d="M4 8h15l-4-4"/><path d="M20 16H5l4 4"/>'
   });
   const setIco = (el, t) => { const k = Object.keys(ICO).find(k => t.startsWith(k)); if (k) el.innerHTML = ICO[k] + esc(t.slice(k.length).trimStart()); else el.textContent = t; };
@@ -592,7 +591,7 @@
       const on = b.dataset.f === filter; b.className = 'px-3 py-2 ' + (i ? 'border-l ' : '') + (on?'bg-slate-800 text-white':'bg-white');
     });
     $('#count').textContent = `แสดง ${rows.length} จาก ${base.length} รายการ`;
-    const none = d.products.length ? 'ไม่พบสินค้า' : 'ยังไม่ได้โหลดไฟล์ Excel — กดปุ่ม “' + ICO['📂'] + 'เลือกไฟล์ Excel” ด้านบน';
+    const none = d.products.length ? 'ไม่พบสินค้า' : 'ยังไม่ได้โหลดไฟล์ Excel — กดปุ่ม “📂 เลือกไฟล์ Excel” ด้านบน';
     let lastCat = null;
     $('#tbody').innerHTML = rows.length ? rows.map(p => {
       const best = st => both(p) && !tie(p) && cheaper(p) === st;
