@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ระบบสั่งซื้อและเทียบราคา Makro vs GoWholesale</title>
+<meta name="claude:search" content="A Thai order and price comparison tool for Makro and GoWholesale. Load an Excel price file, search products, add them to a per-branch cart, and see which store is cheaper, with price history charts. A shopping list and price checker.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d97706'/%3E%3Cpath d='M21 27L28 13M43 27L36 13' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3Crect x='9' y='25' width='46' height='7' rx='3' fill='white'/%3E%3Cpath d='M13 34H51L47 52Q46.5 55 43.5 55H20.5Q17.5 55 17 52Z' fill='white'/%3E%3Cpath d='M24 38V50M32 38V50M40 38V50' stroke='%23d97706' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.30.0/lib/msal-browser.min.js"></script>
+<style>
+  body{font-family:'Sarabun',system-ui,sans-serif;background:#f4f5f7;color:#1f2937}
+  input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  input[type=number]{-moz-appearance:textfield}
+  summary::-webkit-details-marker{display:none}
+</style>
+</head>
+<body class="min-h-screen">
+<div class="max-w-6xl mx-auto p-3 sm:p-5 space-y-4">
+
+  <!-- Header -->
+  <header class="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <h1 class="text-xl sm:text-2xl font-bold">สั่งซื้อและเทียบราคา Makro / GoWholesale</h1>
+        <p id="today" class="text-sm text-slate-500"></p>
+      </div>
+      <div class="flex flex-wrap gap-2 items-center">
+        <select id="branch" class="border border-slate-300 rounded-lg px-3 py-2 bg-white">
+          <option>สาขา หัวลำโพง</option><option>สาขา ตลิ่งชัน</option>
+        </select>
+      </div>
+    </div>
+    <p class="text-sm text-slate-600">ราคาอัปเดตล่าสุด: <b id="lastUpdate"></b> <span class="text-slate-400">(<span id="roundTxt"></span>)</span> <button data-act="goHist" class="ml-1 whitespace-nowrap text-blue-600 hover:underline">ดูประวัติราคา ↓</button></p>
+    <div class="flex flex-wrap items-center gap-2 text-sm">
+      <span id="fileStatus" class="rounded-full px-3 py-1 bg-slate-100 text-slate-600"></span>
+      <button data-act="connect" id="connectBtn" class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">📂 เลือกไฟล์ Excel</button>
+      <button data-act="reload" id="reloadBtn" class="hidden rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">🔄 โหลดใหม่</button>
+      <input id="fileInput" type="file" accept=".xlsx,.xlsm,.xls" class="hidden">
+    </div>
+  </header>
+
+  <!-- Search -->
+  <section class="bg-white rounded-xl border border-slate-200 p-4 relative">
+    <label class="block text-sm font-medium mb-1">ค้นหาสินค้า</label>
+    <input id="smart" autocomplete="off" placeholder="พิมพ์ชื่อหรือรหัสสินค้า แล้วกด Enter เพื่อเพิ่มลงตะกร้า (เลือกร้านที่ถูกกว่าให้เอง)"
+      class="w-full text-base border-2 border-slate-300 focus:border-slate-800 outline-none rounded-xl px-3 py-2">
+    <div id="smartList" class="hidden absolute left-4 right-4 z-30 mt-1 bg-white border border-slate-300 rounded-xl shadow-lg max-h-80 overflow-auto"></div>
+  </section>
+
+  <!-- Cart -->
+  <section class="space-y-3">
+    <p id="cartEmpty" class="text-center text-sm text-slate-400 py-1">ตะกร้ายังว่าง ค้นหาสินค้าด้านบนเพื่อเริ่มสั่งซื้อ</p>
+    <div id="cartGrid" class="grid md:grid-cols-2 gap-3">
+      <div id="sideM" class="bg-white rounded-xl border-t-4 border-red-500 border-x border-b border-slate-200">
+        <div class="flex justify-between items-center p-3 border-b"><h2 class="font-bold text-red-600">🔴 ตะกร้า Makro</h2><b id="totMakro" class="text-lg"></b></div>
+        <div id="cartMakro" class="divide-y"></div>
+      </div>
+      <div id="sideW" class="bg-white rounded-xl border-t-4 border-blue-500 border-x border-b border-slate-200">
+        <div class="flex justify-between items-center p-3 border-b"><h2 class="font-bold text-blue-600">🔵 ตะกร้า GoWholesale</h2><b id="totWs" class="text-lg"></b></div>
+        <div id="cartWs" class="divide-y"></div>
+      </div>
+      <div id="sideO" class="md:col-span-2 bg-white rounded-xl border-t-4 border-amber-500 border-x border-b border-slate-200">
+        <div class="flex justify-between items-center p-3 border-b"><h2 class="font-bold text-amber-700">🟠 ร้านอื่น <span class="text-xs font-normal text-slate-500">(ราคาอ้างอิงจาก Excel)</span></h2><b id="totOther" class="text-lg"></b></div>
+        <div id="cartOther" class="divide-y"></div>
+      </div>
+    </div>
+    <div id="sumBar" class="bg-slate-800 text-white rounded-xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex gap-4 sm:gap-6">
+        <div><div class="text-xs text-slate-300">ยอดรวมทั้งหมด</div><div id="grand" class="text-xl sm:text-2xl font-bold"></div></div>
+        <div><div class="text-xs text-slate-300">ประหยัดไปได้</div><div id="saved" class="text-xl sm:text-2xl font-bold text-emerald-300"></div>
+          <div id="extraTxt" class="hidden text-xs text-amber-300"></div><div id="suspectTxt" class="hidden text-xs text-slate-300"></div></div>
+      </div>
+      <div class="flex gap-2">
+        <button data-act="copyLine" class="bg-emerald-500 hover:bg-emerald-600 rounded-lg px-3 py-2 text-sm sm:px-4 sm:text-base font-medium">📋 คัดลอก</button>
+        <button data-act="clearCart" class="bg-slate-600 hover:bg-slate-500 rounded-lg px-3 py-2 text-sm sm:px-4 sm:text-base">ล้างตะกร้า</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Master table -->
+  <section class="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+    <div id="tabs" class="flex gap-1 shadow-[inset_0_-1px_0_#e2e8f0] -mx-4 px-4 overflow-x-auto overflow-y-hidden">
+      <button data-tab="mw" class="px-3 py-2 border-b-2 font-bold whitespace-nowrap"> Makro / GoWholesale <span id="tabMwN" class="text-sm font-normal text-slate-400"></span></button>
+      <button data-tab="other" id="tabOther" class="px-3 py-2 border-b-2 font-bold whitespace-nowrap">ร้านอื่น ๆ <span id="tabON" class="text-sm font-normal text-slate-400"></span></button>
+    </div>
+    <div id="mwPane" class="space-y-3">
+    <div id="cats" class="flex flex-wrap gap-2 text-sm"></div>
+    <div class="flex flex-wrap gap-2">
+      <input id="tblSearch" placeholder="ค้นหาในตาราง" class="flex-1 min-w-[160px] border border-slate-300 rounded-lg px-3 py-2">
+      <div id="filters" class="flex rounded-lg overflow-hidden border border-slate-300 text-sm">
+        <button data-f="all" class="px-3 py-2">ทั้งหมด</button>
+        <button data-f="makro" class="px-3 py-2 border-l">Makro ถูกกว่า</button>
+        <button data-f="ws" class="px-3 py-2 border-l">GoWholesale ถูกกว่า</button>
+      </div>
+    </div>
+    <div class="flex justify-between gap-2 text-xs text-slate-500"><span id="count"></span><span class="hidden md:inline">ลูกศร ▲▼ = เทียบกับรอบก่อนหน้าใน Excel</span></div>
+    <div class="hidden md:block overflow-x-auto max-w-full border rounded-2xl">
+      <table class="w-full table-fixed text-sm min-w-[860px]">
+        <colgroup>
+          <col class="w-[12%]"><col class="w-[22%]"><col class="w-[10%]"><col class="w-[11%]"><col class="w-[13%]"><col class="w-[21%]"><col class="w-[11%]">
+        </colgroup>
+        <thead class="bg-slate-50 text-slate-600 text-left">
+          <tr><th class="p-3">รหัส</th><th class="p-3">ชื่อสินค้า</th><th class="p-3">ขนาด</th><th class="p-3">ราคา Makro</th><th class="p-3">ราคา GoWholesale</th><th class="p-3">ร้านที่ถูกกว่า</th><th class="p-3"></th></tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <div id="mobileProducts" class="space-y-2 md:hidden"></div>
+    </div>
+
+    <!-- Other shops -->
+    <div id="otherSec" class="hidden space-y-3">
+    <div id="oCats" class="flex flex-wrap gap-2 text-sm"></div>
+    <div class="flex flex-wrap gap-2">
+      <input id="oSearch" placeholder="ค้นหาในตาราง" class="flex-1 min-w-[160px] border border-slate-300 rounded-lg px-3 py-2">
+    </div>
+    <div class="flex justify-between gap-2 text-xs text-slate-500"><span id="oCount"></span><span class="hidden md:inline">ราคาอ้างอิงจาก Excel (ไม่มีขายที่ Makro / GoWholesale)</span></div>
+    <div class="hidden md:block overflow-x-auto max-w-full border rounded-2xl">
+      <table class="w-full table-fixed text-sm min-w-[860px]">
+        <colgroup>
+          <col class="w-[12%]"><col class="w-[22%]"><col class="w-[10%]"><col class="w-[24%]"><col class="w-[21%]"><col class="w-[11%]">
+        </colgroup>
+        <thead class="bg-slate-50 text-slate-600 text-left">
+          <tr><th class="p-3">รหัส</th><th class="p-3">ชื่อสินค้า</th><th class="p-3">ขนาด</th><th class="p-3">ราคาอ้างอิง</th><th class="p-3">ร้าน</th><th class="p-3"></th></tr>
+        </thead>
+        <tbody id="oBody"></tbody>
+      </table>
+    </div>
+    <div id="oMobile" class="space-y-2 md:hidden"></div>
+    </div>
+  </section>
+
+  <section id="histSec" class="scroll-mt-4 bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <button data-act="toggleHist" class="font-bold text-lg text-left">ประวัติราคา (จาก Excel) <span id="histCount" class="text-sm font-normal text-slate-500"></span> <span id="histArrow" class="text-slate-400">▸</span></button>
+    </div>
+    <div id="histBody" class="space-y-2"></div>
+  </section>
+</div>
+
+<!-- ปุ่มลอยขึ้นบนสุด: แสดงเฉพาะตอนเลื่อนลงมาแล้ว -->
+<button data-act="toTop" id="toTop" title="ขึ้นบนสุด" aria-label="ขึ้นบนสุด" class="pointer-events-none fixed bottom-5 right-4 z-40 flex h-11 w-11 items-center justify-center rounded-full bg-slate-800/80 text-xl text-white opacity-0 shadow-lg transition-opacity hover:bg-slate-900">↑</button>
+<div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2 rounded-lg z-50 text-sm"></div>
+<div id="undoBar" class="hidden fixed bottom-16 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2 rounded-lg z-50 text-sm whitespace-nowrap"></div>
+
+<script>
+(function(){
+  // ข้อมูลสินค้า/ราคา อ่านจากไฟล์ Excel เท่านั้น (อ่านอย่างเดียว ไม่เขียนกลับ)
+  // localStorage เก็บแค่ ตะกร้า ประวัติการสั่งซื้อ และสำเนาข้อมูล Excel ล่าสุดไว้แสดงตอนเปิดหน้า
+  const LS = 'makroWs.v3'; const POLL_MS = 5000;
+  // ================= OneDrive (เว็บแอป): ดึงไฟล์ Excel จาก OneDrive เองทุกครั้งที่เปิด และเช็กทุก 1 นาที =================
+  // ตั้งค่า 2 ช่องนี้ครั้งเดียว (ดูวิธีในไฟล์ วิธีตั้งค่า OneDrive.md)
+  const OD = {
+    clientId: '',   // Application (client) ID จาก Microsoft Entra (Azure) App registration
+    fileLink: '',   // ลิงก์แชร์ไฟล์ Excel บน OneDrive (กด แชร์ > คัดลอกลิงก์)
+    tenant: 'organizations'   // ใช้ในบริษัท: ใส่ Directory (tenant) ID ของบริษัทแทนได้
+  };
+  const OD_SCOPES = ['Files.Read.All'];
+  let odApp = null, odAcct = null, odTag = null, odBusy = false;
+  const odOn = () => !!(OD.clientId && OD.fileLink && window.msal);
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const money = n => n == null ? '-' : '฿' + Number(n).toLocaleString('th-TH', {maximumFractionDigits: 2});
+  const m2 = n => n == null ? '-' : '฿' + Number(n).toLocaleString('th-TH',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const r3 = n => Math.round(n * 1000) / 1000;
+  const fmtDT = iso => new Date(iso).toLocaleString('th-TH', {day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  const fmtD = iso => new Date(iso).toLocaleDateString('th-TH', {day:'numeric',month:'long',year:'numeric'});
+  // ช่วงวันที่แบบสั้น: "23 – 30 พ.ย. 2569" หรือ "26 ต.ค. – 2 พ.ย. 2569"
+  const fmtRange = (a, b) => { const A = new Date(a), B = new Date(b), sm = A.getMonth() === B.getMonth() && A.getFullYear() === B.getFullYear();
+    const f = (d, o) => d.toLocaleDateString('th-TH', o);
+    return `${f(A, sm ? {day:'numeric'} : {day:'numeric', month:'short', ...(A.getFullYear() !== B.getFullYear() ? {year:'numeric'} : {})})} – ${f(B, {day:'numeric', month:'short', year:'numeric'})}`; };
+
+  // ================= Excel parser =================
+  const clean = v => v == null ? '' : String(v).replace(/ /g,' ').replace(/\s+/g,' ').trim();
+  const codeOf = v => { const s = clean(v).replace(/\.0+$/,''); return (!s || s === '-' || s === '0') ? '' : s; };
+  const num = v => { if (typeof v === 'number') return v > 0 ? v : null; const n = parseFloat(clean(v).replace(/,/g,'')); return n > 0 ? n : null; };
+  const ROUND_RE = /(\d{1,2})\.(\d{1,2})\.(\d{2,4})/;
+
+  function parseWeekly(aoa){
+    const hi = aoa.findIndex(r => r && r.some(c => clean(c) === 'หมวด'));
+    if (hi < 0) return [];
+    const H = aoa[hi].map(clean), col = f => H.findIndex(f);
+    const c = {
+      cat: col(h => h === 'หมวด'),
+      mk: col(h => !h.includes('ราคา') && /makro/i.test(h)),
+      gw: col(h => !h.includes('ราคา') && /wholesale/i.test(h)),
+      name: col(h => h.includes('รายการ')),
+      brand: col(h => h.includes('ยี่ห้อ')),
+      spec: col(h => h.includes('ขนาด')),
+      pm: col(h => /^ราคา\s*makro/i.test(h)),
+      pw: col(h => /^ราคา\s*(go\s*)?wholesale/i.test(h)),
+      ref: col(h => /^ราคาเดิม/.test(h) && !/wholesale/i.test(h)),
+      note: col(h => h.includes('หมายเหตุ')),
+      shop: col(h => h.includes('สั่งจริง'))
+    };
+    const g = (r, k) => c[k] >= 0 ? r[c[k]] : null;
+    const out = []; let cat = '';
+    for (const r of aoa.slice(hi + 1)){
+      if (!r) continue;
+      const cv = clean(g(r,'cat')); if (cv) cat = cv;
+      const name = clean(g(r,'name')); if (!name) continue;
+      const brand = clean(g(r,'brand'));
+      out.push({
+        cat: cat || 'อื่นๆ', mk: codeOf(g(r,'mk')), gw: codeOf(g(r,'gw')), name,
+        brand: brand === '-' ? '' : brand, spec: clean(g(r,'spec')),
+        makroPrice: num(g(r,'pm')), wholesalePrice: num(g(r,'pw')), ref: num(g(r,'ref')),
+        // หมายเหตุ "ราคาเดิม ..." ซ้ำกับคอลัมน์ราคาเดิม และชวนสับสนกับลูกศรเทียบรอบก่อน → ไม่แสดง
+        note: /^ราคาเดิม/.test(clean(g(r,'note'))) ? '' : clean(g(r,'note')), shop: clean(g(r,'shop'))
+      });
+    }
+    return out;
+  }
+
+  function parseCatalog(name, aoa){
+    const hi = aoa.findIndex(r => r && r.some(c => clean(c).toLowerCase() === 'item'));
+    if (hi < 0) return null;
+    const first = aoa.slice(0, hi).flat().map(clean).find(Boolean) || clean(name);
+    const cat = ((first.match(/\(([^)]+)\)/) || [])[1] || first).trim();
+    const H = aoa[hi].map(clean), starts = H.map((h,i) => h.toLowerCase() === 'item' ? i : -1).filter(i => i >= 0);
+    const items = [];
+    let maxW = H.length; for (const r of aoa) if (r && r.length > maxW) maxW = r.length;   // ไม่ใช้ Math.max(...แถวทั้งหมด) เพราะชีตใหญ่ ๆ จะ error
+    starts.forEach((st, k) => {
+      const end = k + 1 < starts.length ? starts[k+1] : maxW;
+      let price = -1, brand = -1, spec = -1;
+      for (let i = st + 1; i < end; i++){ const h = H[i] || '';
+        if (h.includes('ราคา') && price < 0) price = i; else if (h.includes('ยี่ห้อ') && brand < 0) brand = i; else if (/ขนาด|จำนวน/.test(h) && spec < 0) spec = i; }
+      if (spec < 0 && brand >= 0 && price > brand + 1 && !H[brand+1]) spec = brand + 1;
+      for (const r of aoa.slice(hi + 1)){
+        if (!r) continue;
+        const nm = clean(r[st]); if (!nm || /^\d+$/.test(nm) || nm.toLowerCase() === 'item') continue;   // ข้ามแถวหัวตาราง "Item" ที่ซ้ำกลางชีต
+        const pv = price >= 0 ? r[price] : null, b = brand >= 0 ? clean(r[brand]) : '';
+        items.push({ cat, mk:'', gw:'', name:nm, brand: b === '-' ? '' : b, spec: spec >= 0 ? clean(r[spec]) : '',
+          makroPrice:null, wholesalePrice:null, ref:null,
+          refText: typeof pv === 'number' ? (pv > 0 ? money(pv) : '') : clean(pv), note:'', shop:'' });
+      }
+    });
+    return {cat, items};
+  }
+
+  function parseWorkbook(wb){
+    const weekly = [], catalogs = [];
+    wb.SheetNames.forEach(n => {
+      const aoa = XLSX.utils.sheet_to_json(wb.Sheets[n], {header:1, defval:null, raw:true, blankrows:true});
+      const m = n.match(ROUND_RE);
+      if (m){ let y = +m[3]; if (y < 100) y = y >= 60 ? 2500 + y - 543 : 2000 + y; if (y > 2400) y -= 543; // ปี 2 หลัก: ≥60 ถือเป็น พ.ศ.
+        const items = parseWeekly(aoa); if (items.length) weekly.push({sheet:n.trim(), date:new Date(y, +m[2]-1, +m[1]).toISOString(), items}); }
+      else catalogs.push([n, aoa]);
+    });
+    weekly.sort((a,b) => new Date(a.date) - new Date(b.date));
+    const keyOf = p => p.mk ? 'M' + p.mk : p.gw ? 'G' + p.gw : 'N' + p.name + '|' + p.spec;
+    // คีย์ที่ซ้ำกันหลายแถว = กำกวม (เก็บเป็น null) จะไม่ถูกใช้จับคู่
+    const lookup = items => { const m = new Map(); items.forEach(p => { [p.mk && 'M'+p.mk, p.gw && 'G'+p.gw, 'N'+p.name+'|'+p.spec].forEach(k => { if (k) m.set(k, m.has(k) ? null : p); }); }); return m; };
+    // ใน Excel รอบเก่า ๆ รหัสบางแถวเลื่อนไปอยู่กับสินค้าแถวถัดไป (เช่น น้ำมันงา ได้รหัสของน้ำส้มสายชู)
+    // จึงเชื่อรหัสเฉพาะเมื่อชื่อตรงกัน ถ้าชื่อไม่ตรง ใช้ชื่อ+ขนาดก่อน
+    // ใช้รหัสอย่างเดียวได้เฉพาะเมื่อสินค้าที่เจอไม่มีชื่ออยู่ในรอบของ p (ถือว่าเปลี่ยนชื่อจริง ไม่ใช่รหัสเลื่อนแถว)
+    const findIn = (m, p, cur) => {
+      const byCode = (p.mk && m.get('M'+p.mk)) || (p.gw && m.get('G'+p.gw));
+      if (byCode && byCode.name === p.name) return byCode;
+      const byName = m.get('N'+p.name+'|'+p.spec);
+      if (byName) return byName;
+      return byCode && !(cur && cur.has('N'+byCode.name+'|'+byCode.spec)) ? byCode : null;
+    };
+
+    // ประวัติราคาจากทุกรอบใน Excel
+    const looks = weekly.map(w => lookup(w.items));
+    const priceHist = [];
+    for (let i = 1; i < weekly.length; i++){
+      weekly[i].items.forEach(p => { const o = findIn(looks[i-1], p, looks[i]); if (!o) return;
+        [['makro','makroPrice'],['ws','wholesalePrice']].forEach(([st,f]) => {
+          if (p[f] != null && o[f] != null && p[f] !== o[f]) priceHist.push({t:weekly[i].date, from:weekly[i-1].date, id:keyOf(p), mk:p.mk, gw:p.gw, name:p.name, store:st, old:o[f], nw:p[f]}); }); });
+    }
+
+    const latest = weekly[weekly.length - 1], prevRound = weekly[weekly.length - 2];
+    const curMap = looks[looks.length - 1], prevMap = prevRound ? looks[looks.length - 2] : new Map();
+    const all = [];
+    (latest ? latest.items : []).forEach(p => { const o = findIn(prevMap, p, curMap);
+      // ราคาทุกรอบของสินค้านี้ [วันที่, Makro, GoWholesale] ใช้วาดกราฟตอนเอาเมาส์ชี้ราคา
+      const series = weekly.map((w, i) => { const x = i === weekly.length - 1 ? p : findIn(looks[i], p, curMap); return x && (x.makroPrice != null || x.wholesalePrice != null) ? [w.date, x.makroPrice, x.wholesalePrice] : null; }).filter(Boolean);
+      all.push({...p, series, prevMakroPrice: o ? o.makroPrice : null, prevWholesalePrice: o ? o.wholesalePrice : null,
+        refText: (p.makroPrice == null && p.wholesalePrice == null && p.ref) ? money(p.ref) : ''}); });
+    const weeklyCats = new Set(all.map(p => p.cat));
+    catalogs.forEach(([n, aoa]) => { const c = parseCatalog(n, aoa); if (!c || weeklyCats.has(c.cat)) return; c.items.forEach(p => all.push({...p, prevMakroPrice:null, prevWholesalePrice:null})); });
+    // ถ้ารหัสซ้ำ ทุกแถวที่ใช้รหัสนั้นได้ ชื่อ+ขนาด ต่อท้าย (นับก่อนตั้ง id จึงไม่ขึ้นกับลำดับแถว) ใช้ #n เฉพาะกรณีที่ซ้ำทุกอย่างจริง ๆ
+    const keyCount = new Map(); all.forEach(p => { const k = keyOf(p); keyCount.set(k, (keyCount.get(k) || 0) + 1); });
+    const products = [], used = new Set();
+    all.forEach(p => { let id = keyOf(p); if (keyCount.get(id) > 1) id += '|' + p.name + '|' + p.spec; let k = id, n = 2; while (used.has(k)) k = id + '#' + (n++); used.add(k); products.push({...p, id:k}); });
+    const cats = [...new Set(products.map(p => p.cat))];
+    return { products, cats, priceHist, round: latest ? {sheet:latest.sheet, date:latest.date} : null, prevRound: prevRound ? {sheet:prevRound.sheet, date:prevRound.date} : null, rounds: weekly.length };
+  }
+
+  // ================= state =================
+  const blank = () => ({ branch:'สาขา หัวลำโพง', carts:{}, data:null, file:null });
+  let S;
+  try { S = JSON.parse(localStorage.getItem(LS)) || blank(); } catch(e){ S = blank(); }
+  if (!S || typeof S !== 'object') S = blank();
+  if (!S.carts || typeof S.carts !== 'object' || Array.isArray(S.carts)) S.carts = {};
+  delete S.orders; // เลิกเก็บประวัติการสั่งซื้อแล้ว
+  if (!S.branch || ![...$('#branch').options].some(o => o.value === S.branch)) S.branch = blank().branch;
+  try { localStorage.removeItem('makroWs.v2'); } catch(e){} // ลบข้อมูลทดลองชุดเก่า
+  // ข้อมูล Excel (ใหญ่) เก็บใน IndexedDB แยกต่างหาก; localStorage เก็บแค่ ตะกร้า/สาขา/ชื่อไฟล์ จะได้ไม่เต็มจนตะกร้าบันทึกไม่ได้
+  const save = () => { try { const {data, ...rest} = S; localStorage.setItem(LS, JSON.stringify(rest)); } catch(e){ toast('⚠️ บันทึกตะกร้าไม่สำเร็จ (พื้นที่เบราว์เซอร์เต็ม)'); } };
+
+  const D = () => S.data || {products:[], cats:[], priceHist:[], round:null};
+  let histOpen = false, openRounds = null, filter = 'all', catF = 'all', oCatF = 'all', tab = 'mw', active = 0, matches = [];
+  const cart = () => S.carts[S.branch] || (S.carts[S.branch] = []);
+  const find = id => D().products.find(p => p.id === id);
+  const live = it => !it.missing && find(it.id);   // รายการในตะกร้าที่ยังมีในไฟล์ Excel
+  const ref = p => ({id:p.id, mk:p.mk, gw:p.gw, name:p.name, spec:p.spec});
+  // หาสินค้าใหม่ให้รายการในตะกร้า เมื่อรหัส/ลำดับใน Excel เปลี่ยน
+  function locate(it){
+    const P = D().products, same = p => !((it.mk && p.mk && it.mk !== p.mk) || (it.gw && p.gw && it.gw !== p.gw));
+    const byId = find(it.id);
+    // รหัสตรงกันอย่างเดียว (ชื่อเปลี่ยน) ยอมรับเฉพาะเมื่อรหัสนั้นมีสินค้าเดียว กันสลับไปเป็นสินค้าอื่นที่ใช้รหัสซ้ำ
+    const uniq = (f, v) => P.filter(p => p[f] === v).length === 1;
+    if (byId && (!it.name || byId.name === it.name || (it.mk && byId.mk === it.mk && uniq('mk', it.mk)) || (it.gw && byId.gw === it.gw && uniq('gw', it.gw)))) return byId;
+    const one = arr => arr.length === 1 ? arr[0] : null;
+    return (it.mk && one(P.filter(p => p.mk === it.mk))) || (it.gw && one(P.filter(p => p.gw === it.gw)))
+      || (it.name && one(P.filter(p => p.name === it.name && p.spec === it.spec && same(p)))) || null;
+  }
+  // สินค้าที่หาไม่เจอในไฟล์ ไม่ลบทิ้ง แต่เก็บไว้เป็น missing (สีเทา ให้กดลบเอง) เผื่อเลือกไฟล์ผิด/ไฟล์ซิงก์ไม่ครบ
+  // เลือกไฟล์ที่ถูกกลับมา สินค้าจะกลับมาใช้ได้เอง; คืนค่ารายชื่อที่เพิ่งหาไม่เจอในรอบนี้
+  function relinkCarts(){
+    if (!D().products.length) return [];
+    const dropped = [];
+    Object.keys(S.carts).forEach(br => {
+      const out = [];
+      (S.carts[br] || []).forEach(it => {
+        const p = locate(it);
+        if (!p){ if (!it.missing) dropped.push(it.name || it.id); out.push({...it, missing:true}); return; }
+        const ex = out.find(x => !x.missing && x.id === p.id);
+        if (ex) ex.qty = r3(ex.qty + it.qty); else { const {missing, ...rest} = it; out.push({...rest, ...ref(p)}); }
+      });
+      S.carts[br] = out;
+    });
+    return [...new Set(dropped)];   // สินค้าเดียวกันอยู่หลายสาขา แจ้งชื่อครั้งเดียว
+  }
+  // ราคาร้านอื่น = ราคาอ้างอิงจาก Excel (ถ้าเป็นช่วง เช่น "109-149 บาท" ใช้ค่าสูงสุดเพื่อประมาณยอดไม่ให้ขาด)
+  // อ่านเฉพาะตัวเลขที่เป็นราคาจริง ไม่เอาตัวเลขขนาด เช่น "500 กรัม 89 บาท" = 89, "109-149 บาท" = [109,149], "฿89 (500 กรัม)" = 89
+  const PRICE_N = '(\\d[\\d,]*(?:\\.\\d+)?)', PRICE_RANGE = '(?:\\s*[-–~]\\s*฿?\\s*' + PRICE_N + ')?';
+  const refNums = p => {
+    if (p.ref) return [p.ref];
+    let s = String(p.refText || ''), m;
+    if (s.includes('฿')) m = s.slice(s.indexOf('฿') + 1).match(new RegExp('^\\s*' + PRICE_N + PRICE_RANGE));   // ตัวเลขหลัง ฿
+    else m = s.split('บาท')[0].match(new RegExp(PRICE_N + PRICE_RANGE + '\\s*$'));                              // ตัวเลขชิดหน้า "บาท"
+    return m ? [m[1], m[2]].filter(Boolean).map(x => parseFloat(x.replace(/,/g,''))).filter(n => n > 0) : [];
+  };
+  const otherPrice = p => { const n = refNums(p); return n.length ? Math.max(...n) : null; };
+  const isRange = p => refNums(p).length > 1;
+  const price = (p, st) => st === 'makro' ? p.makroPrice : st === 'ws' ? p.wholesalePrice : otherPrice(p);
+  const both = p => p.makroPrice != null && p.wholesalePrice != null;
+  const suspect = p => both(p) && Math.min(p.makroPrice, p.wholesalePrice) < Math.max(p.makroPrice, p.wholesalePrice) * 0.5;   // ร้านหนึ่งถูกกว่าอีกร้านเกินครึ่ง
+  const cheaper = p => p.makroPrice == null && p.wholesalePrice == null ? 'other'
+    : p.makroPrice == null ? 'ws' : p.wholesalePrice == null ? 'makro' : (p.makroPrice <= p.wholesalePrice ? 'makro' : 'ws');
+  const tie = p => both(p) && p.makroPrice === p.wholesalePrice;
+  // ขนาด "กก." แต่ชื่อบอกว่าเป็นลัง (เช่น "1 กก. X10") ราคาคือต่อลัง ไม่ใช่ต่อ กก.
+  const unitTxt = p => { const s = p.spec || ''; return /กก\.\s*ละ|^\/\s*กก|^กก\.?$/.test(s) ? ((sizeOf(p) || {qty:1}).qty === 1 ? 'กก.' : 'หน่วย') : /แผง/.test(s) ? 'แผง' : /ลัง/.test(s) ? 'ลัง' : 'หน่วย'; };
+  // ราคาต่อ กก./ลิตร เพื่อเทียบสินค้าต่างขนาด/ต่างร้าน เช่น 1 กก. ฿149 กับ 10 กก. ฿579
+  // อ่านขนาดจากช่องขนาดก่อน ไม่เจอค่อยดูจากชื่อ; มี "x3" / "X 12" ท้ายขนาด = คูณจำนวนชิ้น
+  // "ก." = กรัม, "ล." = ลิตร (ตามที่ Excel เขียน เช่น "500 ก.", "4.5 ล.") ต้องไม่มีอักษรไทยตามหลัง กันไปจับ "กล่อง" / "ลัง"
+  const SIZE_RE = /(\d+(?:\.\d+)?)\s*(กิโลกรัม|กิโล|กก|kg|กรัม|ก|gm|g|ลิตร|ล|ltr|l|มิลลิลิตร|มล|ml|cc)(?![a-zก-๙])/i;
+  const sizeOf = p => {
+    // ถ้วย/แก้ว/กล่อง: "700 ML" คือความจุของภาชนะ ไม่ใช่ปริมาณสินค้า → ไม่คิดราคาต่อลิตร
+    if (/บรรจุภัณฑ์|อุปกรณ์/.test(p.cat || '') || /\d+\s*(ใบ|ชิ้น|อัน|ตัว)?\s*\/\s*ลัง/.test(p.spec || '')) return null;
+    // ขนาดที่มีตัวเลขมาก่อน (ช่องขนาด แล้วค่อยชื่อ) เช่น ขนาด "กก." แต่ชื่อ "... 1 กก. X10" = ลังละ 10 กก.
+    // ไม่มีตัวเลขเลย และขนาดเป็น "กก.ละ" / "/กก." ค่อยถือว่าราคาต่อ 1 กก.
+    for (const s of [p.spec || '', p.name || '', null]){
+      if (s == null) return /^\/?\s*กก\.?\s*(ละ)?$|กก\.\s*ละ/.test((p.spec || '').trim()) ? {qty:1, u:'กก.'} : null;
+      const t = s.trim();
+      const m = t.match(SIZE_RE); if (!m) continue;
+      let q = parseFloat(m[1]); const u = m[2].toLowerCase();
+      const kg = /^(กิโลกรัม|กิโล|กก|kg)$/.test(u), g = /^(กรัม|ก|gm|g)$/.test(u), ml = /^(มิลลิลิตร|มล|ml|cc)$/.test(u);
+      if ((g || ml) && q < 10) continue;   // เช่น "2.7 มล." ของขายส่งไม่เล็กขนาดนี้ น่าจะพิมพ์หน่วยผิด → ไม่คิดราคาต่อหน่วย
+      if (g) q /= 1000; if (ml) q /= 1000;
+      // จำนวนชิ้นอยู่ได้ทั้งก่อนขนาด ("12 x 500 ml") และหลังขนาด ("250กรัม (1 X3)")
+      const pack = t.slice(0, m.index).match(/(\d+)\s*[x×*]\s*$/i) || t.slice(m.index + m[0].length).match(/[x×*]\s*(\d+)/i);
+      if (pack) q *= +pack[1];
+      if (q > 0) return {qty:q, u: (kg || g) ? 'กก.' : 'ลิตร'};
+    }
+    return null;
+  };
+  const bestPrice = p => { const c = cheaper(p); return c === 'other' ? otherPrice(p) : price(p, c); };
+  const perUnit = p => { const s = sizeOf(p), pr = bestPrice(p); return s && pr ? {v: pr / s.qty, u: s.u} : null; };
+  const perUnitTxt = p => { const x = perUnit(p); return x ? `${cheaper(p) === 'other' && isRange(p) ? '≈ ' : ''}${m2(x.v)}/${x.u}` : ''; };
+  const unitLine = p => { const z = sizeOf(p); return z && z.qty !== 1 && perUnit(p) ? `<div class="text-xs text-slate-500 whitespace-nowrap">ตก ${perUnitTxt(p)}</div>` : ''; };
+  const codes = p => [p.mk && 'M ' + p.mk, p.gw && 'G ' + p.gw].filter(Boolean);
+  const roundLabel = () => D().round ? 'รอบ ' + fmtD(D().round.date) : '-';
+  const shopLabel = (st, p) => st === 'makro' ? 'Makro' : st === 'ws' ? 'GoWholesale' : ((p && p.shop && !/^(makro|wholesale|gowholesale)$/i.test(p.shop)) ? p.shop : 'ร้านอื่น');
+  const searchable = p => [p.mk, p.gw, p.name, p.brand, p.cat].join(' ').toLowerCase();
+
+  let undoData = null;
+  // แถบเลิกทำแยกจาก toast ปกติ (คนละ element คนละ timer) จึงไม่ถูกข้อความอื่นทับ
+  function hideUndo(){ clearTimeout(hideUndo.t); $('#undoBar').classList.add('hidden'); undoData = null; }
+  function undoToast(br, items, msg){ const t=$('#undoBar'); undoData = {br, items}; t.innerHTML = esc(msg || 'คัดลอกแล้ว ล้างตะกร้าแล้ว') + ' <button data-act="undoClear" class="ml-3 font-semibold text-emerald-300 underline">เลิกทำ</button>'; t.classList.remove('hidden'); clearTimeout(hideUndo.t); hideUndo.t=setTimeout(hideUndo, 5000); }
+  function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.remove('hidden'); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.add('hidden'),2200); }
+
+  // ================= header =================
+  function renderHeader(){
+    $('#today').textContent = new Date().toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+    $('#branch').value = S.branch;
+    const d = D();
+    $('#lastUpdate').textContent = d.round ? roundLabel() + ` (ชีต "${d.round.sheet}")` : 'ยังไม่ได้โหลดไฟล์ Excel';
+    $('#roundTxt').textContent = S.file ? `ไฟล์ ${S.file.name} แก้ไขล่าสุด ${fmtDT(S.file.mod)}` : 'เลือกไฟล์ Excel เพื่อเริ่ม';
+  }
+  let needPerm = false;   // true เฉพาะตอนเบราว์เซอร์ต้องขออนุญาตอ่านไฟล์อีกครั้ง
+  let projPath = null;    // ไฟล์ Excel ในโปรเจกต์ที่กำลังเชื่อมอยู่
+  function setStatus(kind, msg, perm){
+    needPerm = !!perm;
+    const el = $('#fileStatus'), cls = {ok:'bg-emerald-50 text-emerald-700', warn:'bg-amber-50 text-amber-700', err:'bg-red-50 text-red-700', idle:'bg-slate-100 text-slate-600'}[kind];
+    el.className = 'rounded-full px-3 py-1 ' + cls; el.textContent = msg;
+    $('#connectBtn').textContent = odOn() ? (odAcct ? '🔄 โหลดจาก OneDrive' : '🔑 เข้าสู่ระบบ Microsoft') : needPerm && fileHandle ? '🔓 อนุญาตให้อ่านไฟล์ Excel' : (fileHandle || S.file ? '📂 เปลี่ยนไฟล์ Excel' : '📂 เลือกไฟล์ Excel');
+    $('#reloadBtn').classList.toggle('hidden', !((fileHandle || projPath) && kind === 'ok'));
+  }
+
+  // ================= cart =================
+  function renderCart(){
+    // แยก "ประหยัด" (ซื้อร้านที่ถูกกว่า) กับ "จ่ายเพิ่ม" (สลับไปร้านที่แพงกว่า) ไม่ให้หักลบกันจนเหลือ 0
+    // ราคาสองร้านต่างกันเกินครึ่ง (เช่น 99 กับ 7) น่าจะพิมพ์ผิด/คนละขนาดใน Excel: ไม่นับในยอดประหยัด/จ่ายเพิ่ม
+    const c = cart(); let tot = {makro:0, ws:0, other:0}, saved = 0, extra = 0, extraN = 0, suspectN = 0, moved = false;
+    const html = {makro:'', ws:'', other:''};
+    c.forEach(it => {
+      const p = live(it);
+      if (!p){ html[it.store in html ? it.store : 'other'] += `<div class="p-3 text-sm bg-slate-50 text-slate-400 flex justify-between items-center gap-2">
+          <div><span class="line-through">${esc(it.name || it.id)}</span> <span class="ml-1 rounded bg-slate-200 px-1.5 text-xs text-slate-600">ไม่มีในไฟล์ Excel</span>
+          <div class="text-xs">ไม่นับในยอดรวม ถ้าเลือกไฟล์ที่ถูกต้อง จะกลับมาเอง</div></div>
+          <button data-act="delMissing" data-id="${esc(it.id)}" class="shrink-0 border border-red-200 text-red-600 rounded-lg px-2 py-1">ลบ</button></div>`; return; }
+      // ร้านเดิมไม่มีขายแล้ว ย้ายไปร้านที่มีขาย แล้วบันทึกให้ตรงกับหน้าจอ
+      const fixed = (it.store !== 'other' && price(p, it.store) == null) || (it.store === 'other' && cheaper(p) !== 'other') ? cheaper(p) : it.store;
+      if (fixed !== it.store){ it.store = fixed; moved = true; }
+      const unit = price(p, it.store), alt = it.store === 'makro' ? 'ws' : 'makro', other = price(p, alt);
+      const sus = suspect(p);
+      if (unit != null){ tot[it.store] += unit * it.qty;
+        if (other != null){ if (sus) suspectN++; else { const d = (other - unit) * it.qty; if (d > 0) saved += d; else if (d < 0){ extra -= d; extraN++; } } } }
+      const sub = it.store === 'other'
+        ? (unit != null ? `${isRange(p) ? '≈ ' : ''}${money(unit)}/${unitTxt(p)}${isRange(p) ? ` <span class="text-xs">(ช่วงราคา ${esc(p.refText)})</span>` : ''}` : 'ไม่มีราคาใน Excel') + (p.shop ? ` · ${esc(p.shop)}` : '')
+        : `${money(unit)}/${unitTxt(p)}` + (unit != null && other != null && unit > other   // อยู่ร้านที่แพงกว่า: บอกว่าแพงกว่าอีกร้านเท่าไร (คิดตามจำนวน)
+          ? ` · <span class="text-amber-600 font-semibold">แพงกว่า ${shopLabel(alt)} ${money(r3((unit - other) * it.qty))}</span>` : '')
+          + (sus ? ` <span class="ml-1 whitespace-nowrap rounded bg-amber-100 px-1.5 text-xs text-amber-800" title="Makro ${money(p.makroPrice)} กับ GoWholesale ${money(p.wholesalePrice)} ต่างกันเกินครึ่ง อาจพิมพ์ผิดหรือคนละขนาดใน Excel (ไม่นับในยอดประหยัด)">⚠️ ตรวจสอบราคา</span>` : '');
+      html[it.store] += `<div class="p-3 text-sm space-y-2">
+        <div class="flex justify-between gap-2"><div><span class="text-slate-400">${esc(codes(p).join(' · '))}</span> <b>${esc(p.name)}</b><div class="text-slate-500">${esc([p.brand, p.spec].filter(Boolean).join(' · '))} · ${sub}</div></div><b>${unit != null ? money(unit*it.qty) : ''}</b></div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button data-act="dec" data-id="${esc(p.id)}" class="w-8 h-8 border rounded-lg">−</button>
+          <input type="number" step="any" min="0" value="${it.qty}" data-qty="${esc(p.id)}" class="w-20 text-center border rounded-lg py-1">
+          <button data-act="inc" data-id="${esc(p.id)}" class="w-8 h-8 border rounded-lg">+</button>
+          <span class="text-slate-500">${unitTxt(p)}</span>
+          ${both(p) ? `<button data-act="swap" data-id="${esc(p.id)}" class="ml-auto border rounded-lg px-2 py-1">⇄ สลับร้าน</button>` : '<span class="ml-auto"></span>'}
+          <button data-act="del" data-id="${esc(p.id)}" class="border border-red-200 text-red-600 rounded-lg px-2 py-1">ลบ</button>
+        </div></div>`;
+    });
+    if (moved) save();
+    const empty = '<p class="p-6 text-center text-slate-400 text-sm">ยังไม่มีสินค้า</p>';
+    $('#cartMakro').innerHTML = html.makro || empty;
+    $('#cartWs').innerHTML = html.ws || empty;
+    $('#cartOther').innerHTML = html.other;
+    const has = c.length > 0;
+    $('#cartEmpty').classList.toggle('hidden', has); $('#cartGrid').classList.toggle('hidden', !has);
+    $('#sumBar').classList.toggle('hidden', !has); $('#sumBar').classList.toggle('flex', has);
+    $('#sideM').classList.toggle('max-md:hidden', !html.makro); $('#sideW').classList.toggle('max-md:hidden', !html.ws);
+    $('#sideO').classList.toggle('hidden', !html.other);
+    $('#totMakro').textContent = money(tot.makro); $('#totWs').textContent = money(tot.ws);
+    $('#totOther').textContent = money(tot.other);
+    $('#grand').textContent = money(tot.makro + tot.ws + tot.other);   // ยอดรวมตามร้านที่เลือก (รายการสีเทาไม่นับ)
+    // แยกสองตัวเลข ไม่หักลบกัน: ประหยัด (เลือกร้านที่ถูกกว่า) กับ จ่ายเพิ่ม (รายการที่อยู่ร้านที่แพงกว่า)
+    $('#saved').textContent = money(r3(saved));
+    $('#extraTxt').textContent = extra > 0 ? `จ่ายเพิ่ม ${money(r3(extra))} (${extraN} รายการอยู่ร้านที่แพงกว่า)` : '';
+    $('#extraTxt').classList.toggle('hidden', !(extra > 0));
+    $('#suspectTxt').textContent = suspectN ? `ไม่นับ ${suspectN} รายการที่ต้องตรวจสอบราคา` : '';
+    $('#suspectTxt').classList.toggle('hidden', !suspectN);
+  }
+  function addToCart(id){
+    const p = find(id); if (!p) return;
+    const ex = cart().find(i => !i.missing && i.id === id);
+    if (ex) ex.qty = r3(ex.qty + 1); else cart().push({...ref(p), store: cheaper(p), qty: 1});
+    save(); renderCart(); toast('เพิ่ม ' + p.name + ' แล้ว');
+  }
+
+  // ================= labels =================
+  function pillHtml(p, small){
+    const pad = small ? 'px-2 py-0.5' : 'px-3 py-1', diff = both(p) ? Math.abs(p.makroPrice - p.wholesalePrice) : 0, ch = cheaper(p);
+    if (ch === 'other') return `<span class="rounded-full bg-amber-50 text-amber-700 ${pad} text-xs font-semibold">${p.refText ? 'ราคาอ้างอิง ' + esc(p.refText) : 'ยังไม่มีราคาเทียบ'}${p.shop ? ' · ' + esc(p.shop) : ''}</span>`;
+    if (!both(p)) return ch === 'makro' ? `<span class="rounded-full bg-red-50 text-red-700 ${pad} text-xs font-semibold whitespace-nowrap">🔴 มีเฉพาะ Makro</span>` : `<span class="rounded-full bg-blue-50 text-blue-700 ${pad} text-xs font-semibold whitespace-nowrap">🔵 มีเฉพาะ GoWholesale</span>`;
+    if (tie(p)) return `<span class="rounded-full bg-slate-100 text-slate-500 ${pad} text-xs font-semibold">ราคาเท่ากัน</span>`;
+    return ch === 'makro' ? `<span class="rounded-full bg-red-50 text-red-700 ${pad} text-xs font-semibold whitespace-nowrap">🔴 Makro ถูกกว่า ${m2(diff)}</span>`
+      : `<span class="rounded-full bg-blue-50 text-blue-700 ${pad} text-xs font-semibold whitespace-nowrap">🔵 GoWholesale ถูกกว่า ${m2(diff)}</span>`;
+  }
+  const btnColor = p => { const ch = cheaper(p); return ch === 'other' ? 'bg-amber-600' : (ch === 'ws' && !tie(p)) ? 'bg-blue-600' : 'bg-red-600'; };
+
+  // ================= smart search =================
+  function renderSmart(){
+    const q = $('#smart').value.trim().toLowerCase(), box = $('#smartList');
+    if (!q){ box.classList.add('hidden'); matches=[]; return; }
+    matches = D().products.filter(p => searchable(p).includes(q)).slice(0,8);
+    if (active >= matches.length || active < 0) active = 0;
+    // ถ้าผลค้นหามีหลายรายการที่หน่วยเดียวกัน (กก./ลิตร) ติดป้ายตัวที่ถูกสุดต่อหน่วย
+    const ups = matches.map(perUnit), best = {};
+    ups.forEach(x => { if (x) best[x.u] = best[x.u] ? {n: best[x.u].n + 1, v: Math.min(best[x.u].v, x.v)} : {n:1, v:x.v}; });
+    const cheapest = i => { const x = ups[i]; return x && best[x.u].n > 1 && x.v === best[x.u].v; };
+    box.innerHTML = matches.length ? matches.map((p,i) => `<div data-pick="${esc(p.id)}" class="px-4 py-2 cursor-pointer border-b last:border-0 ${i===active?'bg-slate-100':''}">
+        <div><span class="text-slate-400 text-sm">${esc(codes(p).join(' · '))}</span> <b>${esc(p.name)}</b> <span class="text-slate-500 text-sm">${esc([p.brand, p.spec].filter(Boolean).join(' · '))}</span> <span class="text-xs text-slate-400">[${esc(p.cat)}]</span></div>
+        <div class="text-sm flex gap-3 flex-wrap items-center">${p.makroPrice != null ? `<span class="text-red-600">Makro ${money(p.makroPrice)}</span>` : ''}${p.wholesalePrice != null ? `<span class="text-blue-600">GoWholesale ${money(p.wholesalePrice)}</span>` : ''}${pillHtml(p, true)}${ups[i] ? `<span class="text-slate-600">ตก <b>${perUnitTxt(p)}</b></span>` : ''}${cheapest(i) ? `<span class="rounded-full bg-emerald-50 text-emerald-700 px-2 py-0.5 text-xs font-semibold whitespace-nowrap">✅ ถูกสุดต่อ ${ups[i].u}</span>` : ''}</div></div>`).join('')
+      : `<p class="p-4 text-slate-500">${D().products.length ? 'ไม่พบสินค้า' : 'ยังไม่ได้โหลดไฟล์ Excel'}</p>`;
+    box.classList.remove('hidden');
+  }
+  function pick(id){ addToCart(id); $('#smart').value=''; renderSmart(); $('#smart').focus(); }
+
+  // ================= table =================
+  function arrow(cur, prev){
+    if (cur == null || prev == null || prev === cur) return '';
+    const d = cur - prev;
+    return d > 0 ? `<div class="text-xs text-red-600">▲ +฿${r3(d)}</div>` : `<div class="text-xs text-emerald-600">▼ -฿${r3(-d)}</div>`;
+  }
+  // แยกสินค้า: มีราคา Makro/GoWholesale อย่างน้อย 1 ร้าน = ตารางเทียบราคา, ที่เหลือ = ร้านอื่น ๆ
+  const mwProducts = () => D().products.filter(p => cheaper(p) !== 'other');
+  const otherProducts = () => D().products.filter(p => cheaper(p) === 'other');
+  const catChips = (list, cur, attr) => {
+    const cats = [...new Set(list.map(p => p.cat))];
+    const chip = (key, label, n) => `<button ${attr}="${esc(key)}" class="rounded-full border px-3 py-1 ${cur===key?'bg-slate-800 text-white border-slate-800':'bg-white border-slate-300 hover:bg-slate-50'}">${esc(label)} <span class="${cur===key?'text-slate-300':'text-slate-400'}">${n}</span></button>`;
+    return list.length ? chip('all', 'ทุกหมวด', list.length) + cats.map(c => chip(c, c, list.filter(p => p.cat === c).length)).join('') : '';
+  };
+  function renderCats(){
+    const L = mwProducts(); if (catF !== 'all' && !L.some(p => p.cat === catF)) catF = 'all';
+    $('#cats').innerHTML = catChips(L, catF, 'data-cat');
+  }
+  // แท็บสลับระหว่างตารางเทียบราคา กับ สินค้าร้านอื่น (ไม่มีสินค้าร้านอื่น = ซ่อนแท็บ)
+  function renderTabs(nMw, nO){
+    if (!nO) tab = 'mw';
+    $('#tabOther').classList.toggle('hidden', !nO);
+    $('#tabMwN').textContent = nMw ? nMw : ''; $('#tabON').textContent = nO ? nO : '';
+    document.querySelectorAll('[data-tab]').forEach(b => { const on = b.dataset.tab === tab;
+      b.classList.toggle('border-slate-800', on && tab === 'mw'); b.classList.toggle('border-amber-500', on && tab === 'other');
+      b.classList.toggle('text-amber-700', on && tab === 'other'); b.classList.toggle('border-transparent', !on); b.classList.toggle('text-slate-400', !on); });
+    $('#mwPane').classList.toggle('hidden', tab !== 'mw'); $('#otherSec').classList.toggle('hidden', tab !== 'other');
+  }
+  function renderOther(){
+    const all = otherProducts(); if (oCatF !== 'all' && !all.some(p => p.cat === oCatF)) oCatF = 'all';
+    renderTabs(mwProducts().length, all.length);
+    if (!all.length) return;
+    $('#oCats').innerHTML = catChips(all, oCatF, 'data-ocat');
+    const q = $('#oSearch').value.trim().toLowerCase();
+    const rows = all.filter(p => (oCatF === 'all' || p.cat === oCatF) && (!q || (searchable(p) + ' ' + (p.shop || '').toLowerCase()).includes(q)));
+    $('#oCount').textContent = `แสดง ${rows.length} จาก ${all.length} รายการ`;
+    // ใช้หน้าตาเดียวกับตารางเทียบราคา: หัวตาราง/แถวหมวด/ป้ายร้าน/ปุ่ม/การ์ดมือถือ
+    const priceCell = p => p.refText ? `<div class="font-semibold">${esc(p.refText)}</div>` : '<span class="text-slate-400">ยังไม่มีราคา</span>';
+    const shopPill = (p, small) => `<span class="rounded-full bg-amber-50 text-amber-700 ${small ? 'px-2 py-0.5' : 'px-3 py-1'} text-xs font-semibold whitespace-nowrap">🟠 ${esc(shopLabel('other', p))}</span>`;
+    let lastCat = null;
+    $('#oBody').innerHTML = rows.length ? rows.map(p => {
+      const head = oCatF === 'all' && p.cat !== lastCat ? `<tr class="bg-slate-100"><td colspan="6" class="px-3 py-1.5 font-semibold text-slate-700">${esc(lastCat = p.cat)}</td></tr>` : '';
+      return head + `<tr class="border-t">
+        <td class="p-2 md:p-3 text-slate-500 text-xs">${codes(p).map(esc).join('<br>') || '-'}</td>
+        <td class="p-2 md:p-3 font-semibold">${esc(p.name)}${p.brand?`<div class="text-xs font-normal text-slate-500">${esc(p.brand)}</div>`:''}${p.note?`<div class="text-xs font-normal text-amber-700">📝 ${esc(p.note)}</div>`:''}</td>
+        <td class="p-3 text-slate-600">${esc(p.spec || '-')}${unitLine(p)}</td>
+        <td class="p-2 md:p-3">${priceCell(p)}</td>
+        <td class="p-3">${shopPill(p)}</td>
+        <td class="p-2 md:p-3 whitespace-nowrap"><button data-act="order" data-id="${esc(p.id)}" class="bg-amber-600 text-white rounded-full px-3 py-1 font-semibold">+ สั่งซื้อ</button></td></tr>`;
+    }).join('') : `<tr><td colspan="6" class="p-6 text-center text-slate-400">ไม่พบสินค้า</td></tr>`;
+    lastCat = null;
+    $('#oMobile').innerHTML = rows.length ? rows.map(p => {
+      const head = oCatF === 'all' && p.cat !== lastCat ? `<h3 class="pt-2 font-semibold text-slate-700">${esc(lastCat = p.cat)}</h3>` : '';
+      return head + `<article class="rounded-lg border border-slate-200 p-3 text-sm"><div><b>${esc(p.name)}</b><div class="text-xs text-slate-500">${esc([...codes(p), p.brand, p.spec].filter(Boolean).join(' · '))}</div>${p.note?`<div class="mt-1 text-xs text-amber-700">📝 ${esc(p.note)}</div>`:''}</div><div class="mt-1.5">${shopPill(p, true)}</div><div class="mt-2 grid grid-cols-2 gap-2"><div class="rounded-lg px-2.5 py-1.5"><div class="text-[11px] text-slate-500">ราคาอ้างอิง</div>${p.refText ? `<b>${esc(p.refText)}</b>` : '<span class="text-slate-400">ยังไม่มีราคา</span>'}</div></div><button data-act="order" data-id="${esc(p.id)}" class="mt-2 w-full bg-amber-600 text-white rounded-lg px-3 py-1.5 font-semibold">+ สั่งซื้อ</button></article>`;
+    }).join('') : `<p class="py-6 text-center text-sm text-slate-400">ไม่พบสินค้า</p>`;
+  }
+  function renderTable(){
+    renderCats(); renderOther();
+    const d = D(), q = $('#tblSearch').value.trim().toLowerCase(), base = mwProducts();
+    const rows = base.filter(p => (catF === 'all' || p.cat === catF) && (!q || searchable(p).includes(q)) &&
+      (filter==='all' || (filter==='makro' && both(p) && p.makroPrice < p.wholesalePrice) || (filter==='ws' && both(p) && p.wholesalePrice < p.makroPrice)));
+    document.querySelectorAll('#filters button').forEach((b, i) => {
+      const on = b.dataset.f === filter; b.className = 'px-3 py-2 ' + (i ? 'border-l ' : '') + (on?'bg-slate-800 text-white':'bg-white');
+    });
+    $('#count').textContent = `แสดง ${rows.length} จาก ${base.length} รายการ`;
+    const none = d.products.length ? 'ไม่พบสินค้า' : 'ยังไม่ได้โหลดไฟล์ Excel — กดปุ่ม “📂 เลือกไฟล์ Excel” ด้านบน';
+    let lastCat = null;
+    $('#tbody').innerHTML = rows.length ? rows.map(p => {
+      const best = st => both(p) && !tie(p) && cheaper(p) === st;
+      const cell = (st, val, prev) => val == null ? '<span class="text-slate-400">ไม่มีขาย</span>' : `<div class="${best(st)?'font-bold text-emerald-700':''}">${m2(val)}</div>${arrow(val, prev)}`;
+      const head = catF === 'all' && p.cat !== lastCat ? `<tr class="bg-slate-100"><td colspan="7" class="px-3 py-1.5 font-semibold text-slate-700">${esc(lastCat = p.cat)}</td></tr>` : '';
+      return head + `<tr class="border-t">
+        <td class="p-2 md:p-3 text-slate-500 text-xs">${codes(p).map(esc).join('<br>') || '-'}</td>
+        <td class="p-2 md:p-3 font-semibold">${esc(p.name)}${p.brand?`<div class="text-xs font-normal text-slate-500">${esc(p.brand)}</div>`:''}${p.note?`<div class="text-xs font-normal text-amber-700">📝 ${esc(p.note)}</div>`:''}</td>
+        <td class="p-3 text-slate-600">${esc(p.spec || '-')}${unitLine(p)}</td>
+        <td data-chart="${esc(p.id)}" class="p-2 md:p-3 cursor-help ${best('makro')?'bg-emerald-50':''}">${cell('makro', p.makroPrice, p.prevMakroPrice)}</td>
+        <td data-chart="${esc(p.id)}" class="p-2 md:p-3 cursor-help ${best('ws')?'bg-emerald-50':''}">${cell('ws', p.wholesalePrice, p.prevWholesalePrice)}</td>
+        <td class="p-3">${pillHtml(p)}</td>
+        <td class="p-2 md:p-3 whitespace-nowrap"><button data-act="order" data-id="${esc(p.id)}" class="${btnColor(p)} text-white rounded-full px-3 py-1 font-semibold">+ สั่งซื้อ</button></td></tr>`;
+    }).join('') : `<tr><td colspan="7" class="p-6 text-center text-slate-400">${none}</td></tr>`;
+    lastCat = null;
+    $('#mobileProducts').innerHTML = rows.length ? rows.map(p => {
+      const best = st => both(p) && !tie(p) && cheaper(p) === st;
+      const cardPrice = (st, val, prev) => val == null ? '<span class="text-slate-400">ไม่มีขาย</span>' : `<b class="${best(st)?'text-emerald-700':''}">${m2(val)}</b>${arrow(val, prev)}`;
+      const head = catF === 'all' && p.cat !== lastCat ? `<h3 class="pt-2 font-semibold text-slate-700">${esc(lastCat = p.cat)}</h3>` : '';
+      const prices = cheaper(p) === 'other' ? '' : `<div data-chart="${esc(p.id)}" class="mt-2 grid grid-cols-2 gap-2"><div class="rounded-lg px-2.5 py-1.5 ${best('makro')?'bg-emerald-50':''}"><div class="text-[11px] text-slate-500">Makro</div>${cardPrice('makro', p.makroPrice, p.prevMakroPrice)}</div><div class="rounded-lg px-2.5 py-1.5 ${best('ws')?'bg-emerald-50':''}"><div class="text-[11px] text-slate-500">GoWholesale</div>${cardPrice('ws', p.wholesalePrice, p.prevWholesalePrice)}</div></div>`;
+      return head + `<article class="rounded-lg border border-slate-200 p-3 text-sm"><div><b>${esc(p.name)}</b><div class="text-xs text-slate-500">${esc([...codes(p), p.brand, p.spec].filter(Boolean).join(' · '))}</div>${p.note?`<div class="mt-1 text-xs text-amber-700">📝 ${esc(p.note)}</div>`:''}</div><div class="mt-1.5">${pillHtml(p, true)}</div>${prices}<button data-act="order" data-id="${esc(p.id)}" class="mt-2 w-full ${btnColor(p)} text-white rounded-lg px-3 py-1.5 font-semibold">+ สั่งซื้อ</button></article>`;
+    }).join('') : `<p class="py-6 text-center text-sm text-slate-400">${none}</p>`;
+  }
+
+  // ================= price history =================
+  function renderHistory(){
+    const body = $('#histBody'), ph = D().priceHist || [];
+    body.classList.toggle('hidden', !histOpen);
+    $('#histCount').textContent = `(เปลี่ยนราคา ${ph.length} ครั้ง)`; $('#histArrow').textContent = histOpen ? '▾' : '▸';
+    {
+      // แต่ละรอบราคาเป็นแถบพับ/กางได้ (รอบล่าสุดกางไว้) ในแต่ละรอบแยกกล่องตามร้าน
+      const ordered = ph.map((r, i) => [r, i]).sort((a, b) => new Date(b[0].t) - new Date(a[0].t) || a[1] - b[1]).map(x => x[0]);
+      const rounds = [...new Map(ordered.map(r => [r.from + '|' + r.t, r])).values()].map(r => ({key: r.from + '|' + r.t, from: r.from, t: r.t}));
+      if (!openRounds && rounds.length) openRounds = new Set(rounds.slice(0, 1).map(r => r.key));   // ตั้งค่าเมื่อมีข้อมูลแล้วเท่านั้น (ตอนเปิดหน้าข้อมูลยังโหลดไม่เสร็จ)
+      const stores = [['makro','🔴 Makro','bg-red-50 text-red-700 border-red-200'],['ws','🔵 GoWholesale','bg-blue-50 text-blue-700 border-blue-200']];
+      const counts = L => { const up = L.filter(r => r.nw > r.old).length; return {up, down: L.length - up}; };
+      const row = (st, r) => { const d = r.nw - r.old, pct = Math.abs(d) / r.old * 100;
+        return `<tr class="border-t"><td class="p-2 pl-3 text-slate-500 text-xs whitespace-nowrap">${esc(st==='makro'?r.mk:r.gw)||'-'}</td><td class="p-2">${esc(r.name)}${pct > 50 ? ' <span class="ml-1 rounded bg-amber-100 px-1.5 text-xs text-amber-800" title="ราคาเปลี่ยนเกิน 50% อาจเป็นการเปลี่ยนขนาด/หน่วย หรือรหัสผิดใน Excel">⚠️ ตรวจสอบ</span>' : ''}</td><td class="p-2 whitespace-nowrap">${money(r.old)} → <b>${money(r.nw)}</b></td><td class="p-2 whitespace-nowrap ${d>0?'text-red-600':'text-emerald-600'}">${d>0?'▲ แพงขึ้น':'▼ ถูกลง'} ${r3(Math.abs(d)).toLocaleString('th-TH')} บาท</td></tr>`; };
+      const box = ([st, label, colour], L) => { if (!L.length) return ''; const c = counts(L);
+        return `<article class="overflow-hidden rounded-xl border ${colour.split(' ').pop()}">
+          <header class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 font-semibold ${colour}"><span>${label} <span class="font-normal text-sm">· ${L.length} รายการ</span></span><span class="text-sm font-normal"><span class="text-red-600">▲ แพงขึ้น ${c.up}</span> · <span class="text-emerald-600">▼ ถูกลง ${c.down}</span></span></header>
+          <div class="overflow-x-auto"><table class="w-full text-sm min-w-[480px] bg-white"><thead class="text-left text-slate-500 text-xs"><tr><th class="p-2 pl-3 w-[14%]">รหัส</th><th class="p-2">สินค้า</th><th class="p-2 w-[22%]">ราคาเดิม → ใหม่</th><th class="p-2 w-[20%]">ผลต่าง</th></tr></thead><tbody>${L.map(r => row(st, r)).join('')}</tbody></table></div>
+        </article>`; };
+      body.innerHTML = ordered.length ? rounds.map(rd => {
+        const R = ordered.filter(r => r.from + '|' + r.t === rd.key), open = openRounds.has(rd.key);
+        // ป้ายสรุปต่อร้าน: ชื่อร้าน + ขึ้น/ลง (เลข 0 สีจาง) กว้างเท่ากันทุกแถวให้คอลัมน์ตรงกัน
+        const num = (n, cls) => `<b class="${n ? cls : 'text-slate-300'}">${n}</b>`;
+        const mini = ([st, label, colour]) => { const L = R.filter(r => r.store === st);
+          // ร้านนี้ไม่มีราคาเปลี่ยนในรอบนี้: แสดงป้ายจางแทนช่องว่าง
+          if (!L.length) return `<span class="inline-flex sm:w-48 items-center justify-between gap-3 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-400"><span class="font-semibold">${label.split(' ').slice(1).join(' ')}</span><span>ราคาไม่เปลี่ยน</span></span>`;
+          const c = counts(L), [bg, , bd] = colour.split(' ');
+          return `<span class="inline-flex sm:w-48 items-center justify-between gap-3 whitespace-nowrap rounded-lg border ${bd} ${bg} px-2.5 py-1">
+            <span class="font-semibold ${colour.split(' ')[1]}">${label.split(' ').slice(1).join(' ')}</span>
+            <span>ขึ้น ${num(c.up, 'text-red-600')} · ลง ${num(c.down, 'text-emerald-600')}</span></span>`; };
+        return `<details data-round="${esc(rd.key)}" class="group rounded-xl border border-slate-200" ${open ? 'open' : ''}>
+          <summary class="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2.5 hover:bg-slate-50">
+            <span class="flex items-baseline gap-2"><span class="inline-block text-slate-400 transition-transform group-open:rotate-90">▸</span><span class="font-semibold">${fmtRange(rd.from, rd.t)}</span><span class="text-sm text-slate-500">${R.length} รายการ</span></span>
+            <span class="flex flex-wrap gap-2 text-sm">${stores.map(mini).join('')}</span>
+          </summary>
+          <div class="grid gap-3 p-3 pt-1 lg:grid-cols-2 items-start">${stores.map(s => box(s, R.filter(r => r.store === s[0]))).join('')}</div>
+        </details>`;
+      }).join('')
+        : '<p class="text-center text-slate-400 py-6 text-sm">ยังไม่มีข้อมูลการเปลี่ยนราคา (ต้องมีอย่างน้อย 2 รอบใน Excel)</p>';
+    }
+  }
+  function renderAll(){ renderHeader(); renderCart(); renderTable(); renderHistory(); }
+
+  // ================= LINE text =================
+  // ข้อความ LINE แบบสั้น: ร้านละหัวข้อพร้อมยอด, สินค้า 1 บรรทัด (ชื่อ จำนวน ราคา)
+  function lineText(){
+    const c = cart().filter(live); if (!c.length) return null;
+    const date = new Date().toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric'});
+    const order = {makro:0, ws:1, other:2};
+    const groups = new Map();
+    [...c].sort((a, b) => order[a.store] - order[b.store]).forEach(i => {
+      const p = find(i.id), k = shopLabel(i.store, p);
+      if (!groups.has(k)) groups.set(k, {store:i.store, list:[]}); groups.get(k).list.push([i, p]); });
+    // ไม่ใส่ขนาดถ้าซ้ำกับหน่วย (กก.ละ, แผง) หรือมีอยู่ในชื่อแล้ว
+    // เทียบแบบไม่สนช่องว่าง/วงเล็บ/ตัวพิมพ์ เช่น ชื่อ "GAZU ... 250กรัม 1 X3" กับขนาด "250กรัม (1 X3)" ถือว่าซ้ำ
+    const norm = x => x.replace(/[\s()]/g, '').toLowerCase();
+    const specOf = p => { const sp = (p.spec || '').trim(); if (!sp || /^(\/?\s*กก\.?\s*(ละ)?|แผง)$/.test(sp)) return '';
+      const n = norm(p.name); return sp.split(/[\s()]+/).filter(Boolean).every(tok => n.includes(norm(tok))) ? '' : ' ' + sp; };
+    let t = `สาขา ${S.branch.replace(/^สาขา\s*/, '')} | ${date}\n`, grand = 0, approxAll = false;
+    groups.forEach(({store, list}, shop) => {
+      let sub = 0, approx = false; const lines = [];
+      list.forEach(([i, p]) => {
+        const u = price(p, i.store), guess = i.store === 'other' && isRange(p);
+        if (guess || u == null) approx = true;   // ราคาเป็นช่วง หรือไม่มีราคา = ยอดเป็นแค่ประมาณ
+        if (u != null) sub += u * i.qty;
+        // หน่วยที่ไม่รู้จริง ("หน่วย") เขียนเป็น x2 แทน "2 หน่วย"
+        const qty = unitTxt(p) === 'หน่วย' ? `x${i.qty}` : `${i.qty} ${unitTxt(p)}`;
+        lines.push(`- ${p.name}${specOf(p)}  ${qty}  ${u != null ? (guess ? '~' : '') + money(u * i.qty) : '(ไม่มีราคา)'}`);
+      });
+      if (approx) approxAll = true; grand += sub;
+      t += `\n[ ${shop} ]  ${approx ? 'ประมาณ ' : ''}${money(sub)}\n${lines.join('\n')}\n`;
+    });
+    t += `\nรวมทั้งหมด ${approxAll ? 'ประมาณ ' : ''}${money(grand)}`;
+    return t;
+  }
+  function copy(text, onSuccess){
+    const fb = () => { const a = document.createElement('textarea'); a.value = text; document.body.appendChild(a); a.select(); let ok = false; try{ ok = document.execCommand('copy'); }catch(e){} a.remove(); if (ok) onSuccess(); else toast('คัดลอกไม่สำเร็จ'); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(onSuccess, fb); else fb();
+  }
+
+  // ================= Excel file link (read-only, auto-refresh) =================
+  let fileHandle = null, busy = false, forceQueued = false, pollTimer = null;
+  const canPick = !!window.showOpenFilePicker && (() => { try { return window.top === window.self; } catch(e){ return false; } })();   // เปิดในกรอบ (เช่นหน้า Artifact) เบราว์เซอร์ไม่ให้ใช้หน้าต่างเลือกไฟล์แบบเชื่อมค้าง ใช้เลือกไฟล์ธรรมดาแทน
+  let pendingSig = null, pendingAt = 0, failedSig = null;   // กันอ่านซ้ำระหว่าง Excel/OneDrive กำลังบันทึก และกันอ่านไฟล์เสียวนซ้ำ
+  const STABLE_MS = 4000;
+  const sigOf = f => f.lastModified + ':' + f.size;
+  const idb = (mode, fn) => new Promise((res, rej) => {
+    let rq; try { rq = indexedDB.open('makroWs.files', 1); } catch(e){ return rej(e); }
+    rq.onupgradeneeded = () => rq.result.createObjectStore('h');
+    rq.onerror = () => rej(rq.error);
+    rq.onblocked = () => rej(new Error('IndexedDB blocked'));
+    rq.onsuccess = () => {
+      const db = rq.result, done = (ok, v) => { try { db.close(); } catch(e){} ok ? res(v) : rej(v); };
+      try {
+        const tx = db.transaction('h', mode), r = fn(tx.objectStore('h'));
+        tx.oncomplete = () => done(true, r && r.result);
+        tx.onerror = () => done(false, tx.error);
+        tx.onabort = () => done(false, tx.error || new Error('IndexedDB aborted'));
+      } catch(e){ done(false, e); }
+    };
+  });
+  const saveHandle = h => idb('readwrite', s => s.put(h, 'xlsx')).catch(() => {});
+  const saveData = () => idb('readwrite', s => s.put(S.data, 'data')).then(() => true, () => { toast('⚠️ เก็บสำเนาข้อมูล Excel ไม่สำเร็จ (ครั้งหน้าจะอ่านจากไฟล์ใหม่)'); return false; });
+  const loadHandle = () => idb('readonly', s => s.get('xlsx')).catch(() => null);
+  const typing = () => { const a = document.activeElement; return !!(a && a.matches && a.matches('input[data-qty]')); };
+
+  function applyFile(buf, file, manual){
+    if (typeof XLSX === 'undefined') throw new Error('โหลดตัวอ่าน Excel ไม่สำเร็จ (ต้องต่ออินเทอร์เน็ต)');
+    const wb = XLSX.read(buf, {type:'array', dense:true, cellStyles:false, cellHTML:false, cellNF:false, cellText:false, bookVBA:false, sheetStubs:false});
+    const data = parseWorkbook(wb);
+    if (!data.products.length) throw new Error('ไม่พบรายการสินค้าในไฟล์นี้');
+    const changed = S.file && (S.file.mod !== file.lastModified || S.file.size !== file.size);
+    const oldRound = S.data && S.data.round && S.data.round.date;
+    if (!data.round || data.round.date !== oldRound) openRounds = null;   // มีรอบใหม่ = กางรอบล่าสุดใหม่
+    S.data = data; S.file = {name:file.name, mod:file.lastModified, size:file.size, loaded:Date.now()};
+    saveData();
+    const dropped = relinkCarts();
+    save(); renderAll(); if (!$('#smartList').classList.contains('hidden')) renderSmart();
+    if (dropped.length) toast(`อัปเดตจาก Excel แล้ว ไม่พบในไฟล์ (เก็บไว้ในตะกร้าเป็นสีเทา): ${dropped.join(', ')}`);
+    else if (changed || manual) toast(`อัปเดตข้อมูลจาก Excel แล้ว (${data.products.length} รายการ)`);
+  }
+  // fresh = เช็คครั้งแรกหลังเชื่อม/อนุญาตไฟล์: ไฟล์ที่เปลี่ยนไปตั้งแต่ครั้งก่อนให้อ่านทันที ไม่ต้องรอให้นิ่ง
+  async function check(force, fresh){
+    if (!fileHandle) return;
+    if (busy){ if (force) forceQueued = true; return; }   // กดโหลดใหม่ตอนกำลังอ่านอยู่ = อ่านซ้ำทันทีที่เสร็จ
+    busy = true;
+    try {
+      const f = await fileHandle.getFile(), sig = sigOf(f);
+      const stale = !S.data || !S.file || S.file.mod !== f.lastModified || S.file.size !== f.size;
+      if (force || stale){
+        if (!force && !fresh){
+          if (sig === failedSig) return;                                   // ไฟล์เวอร์ชันนี้อ่านไม่ได้แล้ว รอจนไฟล์เปลี่ยนอีก
+          if (sig !== pendingSig){ pendingSig = sig; pendingAt = Date.now(); setStatus('idle', '⏳ พบการแก้ไขไฟล์ Excel รอให้บันทึกเสร็จ...'); return; }
+          if (Date.now() - pendingAt < STABLE_MS || typing()) return;      // รอให้ไฟล์นิ่ง และไม่ทับตอนกำลังพิมพ์จำนวน
+        }
+        setStatus('idle', '⏳ กำลังอ่านไฟล์ Excel...');
+        await new Promise(r => setTimeout(r, 30));                         // ให้หน้าจอแสดงสถานะก่อนเริ่มอ่าน
+        try { applyFile(await f.arrayBuffer(), f, force); failedSig = null; }
+        catch(e){ if (!(e && (e.name === 'NotReadableError' || e.name === 'NotFoundError'))) failedSig = sig; throw e; }   // ไฟล์ถูกล็อกชั่วคราว = ลองอ่านใหม่รอบหน้า
+        finally { pendingSig = null; }
+      }
+      setStatus('ok', `เชื่อมกับ ${f.name} อัปเดตอัตโนมัติเมื่อไฟล์เปลี่ยน`);
+    } catch(e){
+      if (e && e.name === 'NotAllowedError'){ stopPoll(); setStatus('warn', '🔒 ต้องกดอนุญาตให้อ่านไฟล์ Excel อีกครั้ง', true); }
+      else if (e && (e.name === 'NotFoundError' || e.name === 'NotReadableError')) setStatus('warn', '⏳ ไฟล์กำลังถูกบันทึก/ไม่พบไฟล์ จะลองใหม่อัตโนมัติ');
+      else setStatus('err', '⚠️ ' + (e && e.message || e));
+    } finally { busy = false; if (forceQueued){ forceQueued = false; check(true); } }
+  }
+  function startPoll(){ stopPoll(); pollTimer = setInterval(() => { if (!document.hidden) check(false); }, POLL_MS); }
+  function stopPoll(){ if (pollTimer) clearInterval(pollTimer); pollTimer = null; }
+  async function connect(){
+    if (odOn() && odApp){ if (odAcct) odLoad(true); else odApp.loginRedirect({scopes: OD_SCOPES}).catch(e => setStatus('err', '⚠️ ' + e.message)); return; }
+    if (fileHandle && needPerm){
+      try { if (await fileHandle.requestPermission({mode:'read'}) === 'granted'){ await check(false, true); startPoll(); }
+        else setStatus('warn', 'ไม่ได้รับอนุญาตให้อ่านไฟล์ กดปุ่มอีกครั้งเพื่อเลือกไฟล์ Excel'); }   // ไม่ติดวนขออนุญาต: กดครั้งต่อไปเปิดหน้าต่างเลือกไฟล์
+      catch(e){ setStatus('err', '⚠️ ' + e.message); }
+      return;
+    }
+    if (!canPick){ $('#fileInput').click(); return; }
+    try {
+      const [h] = await window.showOpenFilePicker({types:[{description:'Excel', accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx','.xlsm']}}], excludeAcceptAllOption:false});
+      fileHandle = h; failedSig = pendingSig = null; saveHandle(h); await check(true); startPoll();
+    } catch(e){ if (e && e.name !== 'AbortError') setStatus('err', '⚠️ ' + e.message); }
+  }
+  $('#fileInput').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try { applyFile(await f.arrayBuffer(), f, true); setStatus('warn', `โหลด ${f.name} แล้ว ${window.showOpenFilePicker ? 'ถ้าแก้ไฟล์ ให้กดเลือกไฟล์ใหม่อีกครั้ง' : 'เบราว์เซอร์นี้ไม่รองรับอัปเดตอัตโนมัติ (ใช้ Chrome/Edge บนคอม)'}`); }
+    catch(err){ setStatus('err', '⚠️ ' + err.message); }
+    e.target.value = '';
+  });
+  // ================= อ่าน Excel จากไฟล์ในโปรเจกต์อัตโนมัติ (เปิดหน้าแล้วโหลดเอง ไม่ต้องกดเลือกไฟล์) =================
+  const PROJ_DIR = 'makro-ws', PROJ_POLL_MS = 60000;
+  let projFiles = null, projRev = null, projBusy = false;
+  async function projLoad(force){
+    if (!projFiles || projBusy) return !!projPath;
+    projBusy = true;
+    try {
+      const all = []; let cursor;
+      do { const r = await projFiles.list({path: PROJ_DIR, recursive: true, cursor}); all.push(...r.entries); cursor = r.cursor; } while (cursor);
+      const xl = all.filter(e => !e.isDirectory && /\.(xlsx|xlsm|xls)$/i.test(e.path))
+        .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));   // ใช้ไฟล์ล่าสุด
+      if (!xl.length) return false;
+      const p = xl[0].path;
+      let r = await projFiles.read(p), bytes = r.bytes;
+      if (r.size > bytes.length){   // ไฟล์ใหญ่เกิน 25MB อ่านต่อเป็นช่วง
+        const all8 = new Uint8Array(r.size); all8.set(bytes); let off = bytes.length;
+        while (off < r.size){ const n = await projFiles.read(p, {offset: off}); if (n.revision !== r.revision) throw new Error('ไฟล์เปลี่ยนระหว่างอ่าน จะลองใหม่'); all8.set(n.bytes, off); off += n.bytes.length; }
+        bytes = all8;
+      }
+      const name = p.split('/').pop();
+      if (force || p !== projPath || r.revision !== projRev){
+        const same = !force && S.data && S.file && S.file.name === name && S.file.mod === r.revision;   // ข้อมูลที่เก็บไว้คือไฟล์เวอร์ชันนี้อยู่แล้ว
+        if (!same) applyFile(bytes, {name, lastModified: r.revision, size: r.size}, force);
+        projPath = p; projRev = r.revision;
+      }
+      setStatus('ok', `เชื่อมกับ ${name} อัปเดตอัตโนมัติเมื่อไฟล์เปลี่ยน`);
+      return true;
+    } catch(e){
+      setStatus('err', '⚠️ อ่านไฟล์ Excel ไม่สำเร็จ: ' + (e && (e.message || e.code) || e));
+      return !!projPath;
+    } finally { projBusy = false; }
+  }
+  async function projInit(){
+    if (!window.claude || !window.claude.use) return false;
+    setStatus('idle', '⏳ กำลังโหลดไฟล์ Excel...');
+    try { projFiles = await window.claude.use('files'); } catch(e){ projFiles = null; }
+    if (!projFiles || !(await projLoad(false))) return false;
+    setInterval(() => { if (!document.hidden) projLoad(false); }, PROJ_POLL_MS);
+    window.addEventListener('focus', () => projLoad(false));
+    return true;
+  }
+  // ================= OneDrive =================
+  const odShareId = u => 'u!' + btoa(unescape(encodeURIComponent(u.trim()))).replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-');
+  async function odToken(){
+    const req = {scopes: OD_SCOPES, account: odAcct};
+    try { return (await odApp.acquireTokenSilent(req)).accessToken; }
+    catch(e){ await odApp.acquireTokenRedirect(req); return null; }   // หมดอายุ = พาไปล็อกอินใหม่
+  }
+  async function odGet(path, raw){
+    const t = await odToken(); if (!t) return null;
+    const r = await fetch('https://graph.microsoft.com/v1.0' + path, {headers: {Authorization: 'Bearer ' + t}});
+    if (!r.ok) throw new Error('OneDrive ตอบกลับ ' + r.status + (r.status === 404 ? ' (ไม่พบไฟล์ ตรวจลิงก์อีกครั้ง)' : r.status === 403 || r.status === 401 ? ' (บัญชีนี้ไม่มีสิทธิ์เปิดไฟล์)' : ''));
+    return raw ? r.arrayBuffer() : r.json();
+  }
+  async function odLoad(force){
+    if (!odAcct || odBusy) return;
+    odBusy = true;
+    try {
+      const base = '/shares/' + odShareId(OD.fileLink) + '/driveItem';
+      const it = await odGet(base + '?$select=name,eTag,cTag,size'); if (!it) return;
+      const tag = it.cTag || it.eTag;
+      if (force || tag !== odTag){
+        const same = !force && S.data && S.file && S.file.name === it.name && S.file.mod === tag;   // ข้อมูลที่เก็บไว้คือไฟล์เวอร์ชันนี้อยู่แล้ว
+        if (!same){
+          setStatus('idle', '⏳ กำลังโหลด Excel จาก OneDrive...');
+          const buf = await odGet(base + '/content', true); if (!buf) return;
+          applyFile(buf, {name: it.name, lastModified: tag, size: it.size}, force);
+        }
+        odTag = tag;
+      }
+      setStatus('ok', `เชื่อมกับ ${it.name} บน OneDrive อัปเดตอัตโนมัติเมื่อไฟล์เปลี่ยน`);
+    } catch(e){ setStatus('err', '⚠️ ' + (e && e.message || e)); }
+    finally { odBusy = false; }
+  }
+  async function odInit(){
+    if (!odOn()) return false;
+    try {
+      odApp = new msal.PublicClientApplication({auth: {clientId: OD.clientId, authority: 'https://login.microsoftonline.com/' + OD.tenant, redirectUri: location.origin + location.pathname}, cache: {cacheLocation: 'localStorage'}});
+      await odApp.initialize();
+      const res = await odApp.handleRedirectPromise();
+      odAcct = (res && res.account) || odApp.getAllAccounts()[0] || null;
+    } catch(e){ setStatus('err', '⚠️ เข้าสู่ระบบ Microsoft ไม่สำเร็จ: ' + (e && e.message || e)); return true; }
+    if (!odAcct){ setStatus(S.data ? 'warn' : 'idle', S.data ? 'แสดงข้อมูลที่โหลดไว้ล่าสุด กดเข้าสู่ระบบเพื่อดึงราคาจาก OneDrive' : 'กดเข้าสู่ระบบ Microsoft เพื่อดึงราคาจาก OneDrive'); return true; }
+    await odLoad(false);
+    setInterval(() => { if (!document.hidden) odLoad(false); }, 60000);
+    window.addEventListener('focus', () => odLoad(false));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) odLoad(false); });
+    return true;
+  }
+  async function initFile(){
+    if (await odInit()) return;
+    if (!canPick && await projInit()) return;
+    if (!canPick){ setStatus(S.data ? 'warn' : 'idle', S.data ? 'แสดงข้อมูลที่โหลดไว้ล่าสุด เบราว์เซอร์นี้อัปเดตอัตโนมัติไม่ได้' : 'ยังไม่ได้เลือกไฟล์ Excel'); return; }
+    const h = await loadHandle();
+    if (!h){ setStatus('idle', S.data ? 'แสดงข้อมูลที่โหลดไว้ล่าสุด กดเลือกไฟล์เพื่อเปิดอัปเดตอัตโนมัติ' : 'ยังไม่ได้เลือกไฟล์ Excel'); return; }
+    fileHandle = h;
+    let perm = 'prompt'; try { perm = await h.queryPermission({mode:'read'}); } catch(e){}
+    if (perm === 'granted'){ await check(false, true); startPoll(); }
+    else setStatus('warn', '🔒 ต้องกดอนุญาตให้อ่านไฟล์ Excel อีกครั้ง', true);
+  }
+  window.addEventListener('focus', () => check(false));
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) check(false); });
+
+  // ================= กราฟราคา (เอาเมาส์ชี้ช่องราคา / แตะบนมือถือ) =================
+  const CH = {makro:{c:'#dc2626', n:'Makro'}, ws:{c:'#2563eb', n:'GoWholesale'}};
+  const dm = iso => { const d = new Date(iso); return d.getDate() + '/' + (d.getMonth() + 1); };
+  function chartHtml(p){
+    const s = p.series || [];
+    const head = `<div class="font-semibold text-slate-800 mb-1">${esc(p.name)} <span class="font-normal text-slate-500">${esc(p.spec || '')}</span></div>`;
+    if (s.length < 2) return head + `<div class="text-slate-500">${p.series ? 'มีราคาใน Excel แค่รอบเดียว ยังวาดกราฟไม่ได้' : 'กด 🔄 โหลดไฟล์ Excel ใหม่อีกครั้งเพื่อดูกราฟ'}</div>`;
+    const W = 320, H = 150, L = 40, R = 20, T = 10, B = 22;
+    const vals = s.flatMap(r => [r[1], r[2]]).filter(v => v != null);
+    let lo = Math.min(...vals), hi = Math.max(...vals); const pad = Math.max((hi - lo) * 0.15, hi * 0.03, 1); lo = Math.max(0, lo - pad); hi += pad;
+    const x = i => L + (W - L - R) * i / (s.length - 1), y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+    const ticks = [lo, (lo + hi) / 2, hi];
+    const grid = ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${y(t)}" y2="${y(t)}" stroke="#e2e8f0"/><text x="${L - 6}" y="${y(t) + 3.5}" text-anchor="end" font-size="10" fill="#64748b">${Math.round(t)}</text>`).join('');
+    const step = Math.ceil(s.length / 6);   // ป้ายวันที่ไม่เกิน ~6 อัน กันซ้อนกัน
+    const xl = s.map((r, i) => (i % step === 0 || i === s.length - 1) && !(i !== s.length - 1 && s.length - 1 - i < step) ? `<text x="${x(i)}" y="${H - 6}" text-anchor="middle" font-size="10" fill="#64748b">${dm(r[0])}</text>` : '').join('');
+    const line = (k, col) => { const pts = s.map((r, i) => r[k] == null ? null : [x(i), y(r[k]), r[k], r[0]]);
+      let d = '', pen = false; pts.forEach(q => { if (!q){ pen = false; return; } d += (pen ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1); pen = true; });
+      return d ? `<path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round"/>` + pts.filter(Boolean).map(q => `<circle cx="${q[0]}" cy="${q[1]}" r="4" fill="${col}" stroke="#fff" stroke-width="2"><title>${dm(q[3])} · ${m2(q[2])}</title></circle>`).join('') : ''; };
+    const last = s[s.length - 1];
+    const legend = [['makro', 1], ['ws', 2]].filter(([, k]) => s.some(r => r[k] != null)).map(([st, k]) =>
+      `<span class="inline-flex items-center gap-1 mr-3"><span class="inline-block w-3 h-0.5 rounded" style="background:${CH[st].c}"></span>${CH[st].n} <b class="text-slate-800">${last[k] != null ? m2(last[k]) : '-'}</b></span>`).join('');
+    return head + `<div class="text-slate-600 mb-1">${legend}</div><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="กราฟราคา ${esc(p.name)}">${grid}${xl}${line(1, CH.makro.c)}${line(2, CH.ws.c)}</svg>
+      <div class="text-[11px] text-slate-400">ราคาจาก Excel ${s.length} รอบ (${dm(s[0][0])} – ${dm(last[0])})</div>`;
+  }
+  const tip = document.createElement('div');
+  tip.className = 'fixed z-50 hidden rounded-xl border border-slate-200 bg-white p-3 text-xs shadow-lg pointer-events-none';
+  document.body.appendChild(tip);
+  let tipFor = null;
+  function showTip(el){
+    const p = D().products.find(q => q.id === el.dataset.chart); if (!p) return hideTip();
+    tipFor = el; tip.innerHTML = chartHtml(p); tip.classList.remove('hidden');
+    const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+    const left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8);
+    const top = r.bottom + 8 + h < innerHeight ? r.bottom + 8 : Math.max(8, r.top - h - 8);   // ล่างไม่พอ ขึ้นไปไว้ด้านบน
+    tip.style.left = left + 'px'; tip.style.top = top + 'px';
+  }
+  function hideTip(){ tipFor = null; tip.classList.add('hidden'); }
+  document.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const el = e.target.closest('[data-chart]'); if (el && el !== tipFor) showTip(el); else if (!el && tipFor) hideTip(); });
+  window.addEventListener('scroll', () => { if (tipFor) hideTip(); }, {passive:true});
+
+  // ================= events =================
+  document.addEventListener('click', e => {
+    { const el = e.target.closest('[data-chart]'); if (el && !e.target.closest('[data-act]') && e.pointerType !== 'mouse'){ el === tipFor ? hideTip() : showTip(el); } else if (tipFor && !el) hideTip(); }   // มือถือ: แตะช่องราคาเพื่อเปิด/ปิดกราฟ
+    const pk = e.target.closest('[data-pick]'); if (pk) return pick(pk.dataset.pick);
+    if (!e.target.closest('#smart')){ $('#smartList').classList.add('hidden'); matches = []; }
+    const f = e.target.closest('[data-f]'); if (f){ filter = f.dataset.f; return renderTable(); }
+    const cb = e.target.closest('[data-cat]'); if (cb){ catF = cb.dataset.cat; return renderTable(); }
+    const tb = e.target.closest('[data-tab]'); if (tb){ tab = tb.dataset.tab; return renderOther(); }
+    const ob = e.target.closest('[data-ocat]'); if (ob){ oCatF = ob.dataset.ocat; return renderOther(); }
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const id = b.dataset.id, a = b.dataset.act, it = id && cart().find(i => !i.missing && i.id === id);   // ปุ่มของรายการปกติ ไม่แตะรายการสีเทาที่รหัสซ้ำกัน
+    switch(a){
+      case 'connect': connect(); break;
+      case 'reload': projPath ? projLoad(true) : check(true); break;
+      case 'order': addToCart(id); break;
+      case 'inc': if (it){ it.qty = r3(it.qty + 1); save(); renderCart(); } break;
+      case 'dec': if (it){ it.qty = r3(it.qty - 1); if (it.qty <= 0) S.carts[S.branch] = cart().filter(i => i !== it); save(); renderCart(); } break;
+      case 'swap': if (it){ it.store = it.store==='makro' ? 'ws' : 'makro'; save(); renderCart(); } break;
+      case 'del': if (it){ S.carts[S.branch] = cart().filter(i => i !== it); save(); renderCart(); } break;
+      case 'delMissing': S.carts[S.branch] = cart().filter(i => !(i.id === id && !live(i))); save(); renderCart(); break;   // แถวสีเทา = ไม่มีในข้อมูลตอนนี้ (รวมตอนข้อมูลยังไม่โหลด)
+      case 'clearCart': if (cart().length){ const br = S.branch, prev = cart(); S.carts[br] = []; save(); renderCart(); undoToast(br, prev, 'ล้างตะกร้าแล้ว'); } break;
+      case 'undoClear': if (undoData){ const c = S.carts[undoData.br] || (S.carts[undoData.br] = []);
+        undoData.items.forEach(x => { const ex = c.find(i => !i.missing && !x.missing && i.id === x.id); if (ex) ex.qty = r3(ex.qty + x.qty); else c.push({...x}); });   // ถ้าเพิ่มสินค้าเดิมมาใหม่แล้ว ให้รวมจำนวน
+        hideUndo(); const dropped = relinkCarts(); save(); renderCart();   // ไฟล์อาจอัปเดตระหว่างรอเลิกทำ: จับคู่สินค้าใหม่
+        toast(dropped.length ? `คืนสินค้าแล้ว บางรายการไม่มีในไฟล์ (แสดงเป็นสีเทา): ${dropped.join(', ')}` : 'คืนสินค้าในตะกร้าแล้ว'); } break;
+      case 'toggleHist': histOpen = !histOpen; renderHistory(); break;
+      case 'goHist': histOpen = true; renderHistory(); $('#histSec').scrollIntoView({behavior:'smooth'}); break;
+      case 'toTop': window.scrollTo({top:0, behavior:'smooth'}); break;
+      case 'copyLine': { const t = lineText(); if (t){ const br = S.branch;   // จำสาขาตอนกด เผื่อเปลี่ยนสาขาระหว่างคัดลอก
+        copy(t, () => { const all = S.carts[br] || [], sent = all.filter(live); S.carts[br] = all.filter(i => !live(i)); save(); renderCart(); undoToast(br, sent); }); }   // ล้างเฉพาะที่ส่งไป รายการสีเทาเก็บไว้
+        else toast('ตะกร้ายังว่างอยู่'); break; }
+    }
+  });
+  // จำว่ารอบไหนกาง/พับไว้ ไม่ให้รีเซ็ตเมื่อหน้าอัปเดต
+  document.addEventListener('toggle', e => { const k = e.target && e.target.dataset && e.target.dataset.round; if (k == null || !openRounds) return; e.target.open ? openRounds.add(k) : openRounds.delete(k); }, true);
+  document.addEventListener('change', e => {
+    if (e.target.dataset.qty){ const it = cart().find(i => !i.missing && i.id === e.target.dataset.qty), v = parseFloat(e.target.value);
+      if (it){ if (isNaN(v)) return renderCart(); const q = r3(v); if (q > 0) it.qty = q; else S.carts[S.branch] = cart().filter(i => i !== it); save(); renderCart(); } }
+  });
+  $('#smart').addEventListener('input', () => { active = 0; renderSmart(); });
+  $('#smart').addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown'){ e.preventDefault(); active = Math.max(0, Math.min(active+1, matches.length-1)); renderSmart(); }
+    else if (e.key === 'ArrowUp'){ e.preventDefault(); active = Math.max(active-1, 0); renderSmart(); }
+    else if (e.key === 'Enter' && !$('#smartList').classList.contains('hidden') && matches[active]){   // ไม่เพิ่มสินค้าจากรายการที่ถูกซ่อนอยู่
+      e.preventDefault(); pick(matches[active].id); }
+    else if (e.key === 'Escape'){ $('#smartList').classList.add('hidden'); matches = []; }
+  });
+  const topBtn = () => { const on = window.scrollY > 400; $('#toTop').classList.toggle('opacity-0', !on); $('#toTop').classList.toggle('pointer-events-none', !on); };
+  window.addEventListener('scroll', topBtn, {passive:true}); topBtn();
+  $('#tblSearch').addEventListener('input', renderTable);
+  $('#oSearch').addEventListener('input', renderOther);
+  $('#branch').addEventListener('change', e => { S.branch = e.target.value; save(); renderCart(); });
+
+  window.__wm = { parseWorkbook, applyFile };
+  renderAll();
+  (async () => {
+    if (S.data){ if (await saveData()) save(); }                       // ย้ายข้อมูลชุดเก่าจาก localStorage ไป IndexedDB
+    else { let d = null; try { d = await idb('readonly', s => s.get('data')); } catch(e){}
+      if (!S.data) S.data = d || null; }                                  // ถ้าระหว่างรอ ผู้ใช้เลือกไฟล์ไปแล้ว ไม่เอาข้อมูลเก่าทับ
+    relinkCarts(); save();
+    renderAll();
+    initFile();
+  })();
+})();
+</script>
+</body>
+</html>
