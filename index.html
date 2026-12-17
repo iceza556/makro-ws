@@ -38,6 +38,7 @@
       <span id="fileStatus" class="rounded-full px-3 py-1 bg-slate-100 text-slate-600"></span>
       <button data-act="connect" id="connectBtn" class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-0.125em;margin-right:.35em"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>เลือกไฟล์ Excel</button>
       <button data-act="reload" id="reloadBtn" class="hidden rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">🔄 โหลดใหม่</button>
+      <button data-act="pickLocal" id="pickLocalBtn" class="hidden text-blue-600 hover:underline px-1">หรือเลือกไฟล์ Excel จากเครื่อง</button>
       <input id="fileInput" type="file" accept=".xlsx,.xlsm,.xls" class="hidden">
     </div>
   </header>
@@ -432,6 +433,7 @@
     el.className = 'rounded-full px-3 py-1 ' + cls; setIco(el, msg);
     setIco($('#connectBtn'), odOn() ? (odAcct ? '🔄 โหลดจาก OneDrive' : '👤 เข้าสู่ระบบ Microsoft') : needPerm && fileHandle ? '✅ อนุญาตให้อ่านไฟล์ Excel' : (fileHandle || S.file ? '📂 เปลี่ยนไฟล์ Excel' : '📂 เลือกไฟล์ Excel'));
     $('#reloadBtn').classList.toggle('hidden', !((fileHandle || projPath) && kind === 'ok'));
+    $('#pickLocalBtn').classList.toggle('hidden', !odOn());   // ใช้ทดสอบ/ใช้งานได้โดยไม่ต้องล็อกอิน
   }
 
   // ================= cart =================
@@ -942,6 +944,7 @@
     const id = b.dataset.id, a = b.dataset.act, it = id && cart().find(i => !i.missing && i.id === id);   // ปุ่มของรายการปกติ ไม่แตะรายการสีเทาที่รหัสซ้ำกัน
     switch(a){
       case 'connect': connect(); break;
+      case 'pickLocal': $('#fileInput').click(); break;
       case 'reload': projPath ? projLoad(true) : check(true); break;
       case 'order': addToCart(id); break;
       case 'inc': if (it){ it.qty = r3(it.qty + 1); save(); renderCart(); } break;
