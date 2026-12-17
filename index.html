@@ -36,7 +36,7 @@
     <p class="text-sm text-slate-600">ราคาอัปเดตล่าสุด: <b id="lastUpdate"></b> <span class="text-slate-400">(<span id="roundTxt"></span>)</span> <button data-act="goHist" class="ml-1 whitespace-nowrap text-blue-600 hover:underline">ดูประวัติราคา ↓</button></p>
     <div class="flex flex-wrap items-center gap-2 text-sm">
       <span id="fileStatus" class="rounded-full px-3 py-1 bg-slate-100 text-slate-600"></span>
-      <button data-act="connect" id="connectBtn" class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">📂 เลือกไฟล์ Excel</button>
+      <button data-act="connect" id="connectBtn" class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-0.125em;margin-right:.35em"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg>เลือกไฟล์ Excel</button>
       <button data-act="reload" id="reloadBtn" class="hidden rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">🔄 โหลดใหม่</button>
       <input id="fileInput" type="file" accept=".xlsx,.xlsm,.xls" class="hidden">
     </div>
@@ -404,7 +404,7 @@
   // แถบเลิกทำแยกจาก toast ปกติ (คนละ element คนละ timer) จึงไม่ถูกข้อความอื่นทับ
   function hideUndo(){ clearTimeout(hideUndo.t); $('#undoBar').classList.add('hidden'); undoData = null; }
   function undoToast(br, items, msg){ const t=$('#undoBar'); undoData = {br, items}; t.innerHTML = esc(msg || 'คัดลอกแล้ว ล้างตะกร้าแล้ว') + ' <button data-act="undoClear" class="ml-3 font-semibold text-emerald-300 underline">เลิกทำ</button>'; t.classList.remove('hidden'); clearTimeout(hideUndo.t); hideUndo.t=setTimeout(hideUndo, 5000); }
-  function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.remove('hidden'); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.add('hidden'),2200); }
+  function toast(m){ const t=$('#toast'); setIco(t, m); t.classList.remove('hidden'); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.add('hidden'),2200); }
 
   // ================= header =================
   function renderHeader(){
@@ -416,12 +416,14 @@
   }
   let needPerm = false;   // true เฉพาะตอนเบราว์เซอร์ต้องขออนุญาตอ่านไฟล์อีกครั้ง
   let projPath = null;    // ไฟล์ Excel ในโปรเจกต์ที่กำลังเชื่อมอยู่
-  // ไอคอนขาวดำ (เส้น สีตามตัวอักษร) แทนอิโมจิ 👤 ⚠️ ✅ 🔄 ในแถบสถานะและปุ่มไฟล์
+  // ไอคอนขาวดำ (เส้น สีตามตัวอักษร) แทนอิโมจิ 👤 ⚠️ ✅ 🔄 📂 ⇄ ในแถบสถานะ ปุ่ม ป้าย และข้อความเด้ง
   const ICO = (d => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-0.125em;margin-right:.35em">' + v + '</svg>'])))({
     '👤': '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',
     '⚠️': '<path d="M12 3 2 21h20Z"/><path d="M12 10v4"/><path d="M12 17.5h.01"/>',
     '✅': '<path d="m5 12 5 5 9-10"/>',
-    '🔄': '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>'
+    '🔄': '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>',
+    '📂': '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
+    '⇄': '<path d="M4 8h15l-4-4"/><path d="M20 16H5l4 4"/>'
   });
   const setIco = (el, t) => { const k = Object.keys(ICO).find(k => t.startsWith(k)); if (k) el.innerHTML = ICO[k] + esc(t.slice(k.length).trimStart()); else el.textContent = t; };
   function setStatus(kind, msg, perm){
@@ -455,7 +457,7 @@
         ? (unit != null ? `${isRange(p) ? '≈ ' : ''}${money(unit)}/${unitTxt(p)}${isRange(p) ? ` <span class="text-xs">(ช่วงราคา ${esc(p.refText)})</span>` : ''}` : 'ไม่มีราคาใน Excel') + (p.shop ? ` · ${esc(p.shop)}` : '')
         : `${money(unit)}/${unitTxt(p)}` + (unit != null && other != null && unit > other   // อยู่ร้านที่แพงกว่า: บอกว่าแพงกว่าอีกร้านเท่าไร (คิดตามจำนวน)
           ? ` · <span class="text-amber-600 font-semibold">แพงกว่า ${shopLabel(alt)} ${money(r3((unit - other) * it.qty))}</span>` : '')
-          + (sus ? ` <span class="ml-1 whitespace-nowrap rounded bg-amber-100 px-1.5 text-xs text-amber-800" title="Makro ${money(p.makroPrice)} กับ GoWholesale ${money(p.wholesalePrice)} ต่างกันเกินครึ่ง อาจพิมพ์ผิดหรือคนละขนาดใน Excel (ไม่นับในยอดประหยัด)">⚠️ ตรวจสอบราคา</span>` : '');
+          + (sus ? ` <span class="ml-1 whitespace-nowrap rounded bg-amber-100 px-1.5 text-xs text-amber-800" title="Makro ${money(p.makroPrice)} กับ GoWholesale ${money(p.wholesalePrice)} ต่างกันเกินครึ่ง อาจพิมพ์ผิดหรือคนละขนาดใน Excel (ไม่นับในยอดประหยัด)">${ICO['⚠️']}ตรวจสอบราคา</span>` : '');
       html[it.store] += `<div class="p-3 text-sm space-y-2">
         <div class="flex justify-between gap-2"><div><span class="text-slate-400">${esc(codes(p).join(' · '))}</span> <b>${esc(p.name)}</b><div class="text-slate-500">${esc([p.brand, p.spec].filter(Boolean).join(' · '))} · ${sub}</div></div><b>${unit != null ? money(unit*it.qty) : ''}</b></div>
         <div class="flex flex-wrap items-center gap-2">
@@ -463,7 +465,7 @@
           <input type="number" step="any" min="0" value="${it.qty}" data-qty="${esc(p.id)}" class="w-20 text-center border rounded-lg py-1">
           <button data-act="inc" data-id="${esc(p.id)}" class="w-8 h-8 border rounded-lg">+</button>
           <span class="text-slate-500">${unitTxt(p)}</span>
-          ${both(p) ? `<button data-act="swap" data-id="${esc(p.id)}" class="ml-auto border rounded-lg px-2 py-1">⇄ สลับร้าน</button>` : '<span class="ml-auto"></span>'}
+          ${both(p) ? `<button data-act="swap" data-id="${esc(p.id)}" class="ml-auto border rounded-lg px-2 py-1">${ICO['⇄']}สลับร้าน</button>` : '<span class="ml-auto"></span>'}
           <button data-act="del" data-id="${esc(p.id)}" class="border border-red-200 text-red-600 rounded-lg px-2 py-1">ลบ</button>
         </div></div>`;
     });
@@ -517,7 +519,7 @@
     const cheapest = i => { const x = ups[i]; return x && best[x.u].n > 1 && x.v === best[x.u].v; };
     box.innerHTML = matches.length ? matches.map((p,i) => `<div data-pick="${esc(p.id)}" class="px-4 py-2 cursor-pointer border-b last:border-0 ${i===active?'bg-slate-100':''}">
         <div><span class="text-slate-400 text-sm">${esc(codes(p).join(' · '))}</span> <b>${esc(p.name)}</b> <span class="text-slate-500 text-sm">${esc([p.brand, p.spec].filter(Boolean).join(' · '))}</span> <span class="text-xs text-slate-400">[${esc(p.cat)}]</span></div>
-        <div class="text-sm flex gap-3 flex-wrap items-center">${p.makroPrice != null ? `<span class="text-red-600">Makro ${money(p.makroPrice)}</span>` : ''}${p.wholesalePrice != null ? `<span class="text-blue-600">GoWholesale ${money(p.wholesalePrice)}</span>` : ''}${pillHtml(p, true)}${ups[i] ? `<span class="text-slate-600">ตก <b>${perUnitTxt(p)}</b></span>` : ''}${cheapest(i) ? `<span class="rounded-full bg-emerald-50 text-emerald-700 px-2 py-0.5 text-xs font-semibold whitespace-nowrap">✅ ถูกสุดต่อ ${ups[i].u}</span>` : ''}</div></div>`).join('')
+        <div class="text-sm flex gap-3 flex-wrap items-center">${p.makroPrice != null ? `<span class="text-red-600">Makro ${money(p.makroPrice)}</span>` : ''}${p.wholesalePrice != null ? `<span class="text-blue-600">GoWholesale ${money(p.wholesalePrice)}</span>` : ''}${pillHtml(p, true)}${ups[i] ? `<span class="text-slate-600">ตก <b>${perUnitTxt(p)}</b></span>` : ''}${cheapest(i) ? `<span class="rounded-full bg-emerald-50 text-emerald-700 px-2 py-0.5 text-xs font-semibold whitespace-nowrap">${ICO['✅']}ถูกสุดต่อ ${ups[i].u}</span>` : ''}</div></div>`).join('')
       : `<p class="p-4 text-slate-500">${D().products.length ? 'ไม่พบสินค้า' : 'ยังไม่ได้โหลดไฟล์ Excel'}</p>`;
     box.classList.remove('hidden');
   }
@@ -588,7 +590,7 @@
       const on = b.dataset.f === filter; b.className = 'px-3 py-2 ' + (i ? 'border-l ' : '') + (on?'bg-slate-800 text-white':'bg-white');
     });
     $('#count').textContent = `แสดง ${rows.length} จาก ${base.length} รายการ`;
-    const none = d.products.length ? 'ไม่พบสินค้า' : 'ยังไม่ได้โหลดไฟล์ Excel — กดปุ่ม “📂 เลือกไฟล์ Excel” ด้านบน';
+    const none = d.products.length ? 'ไม่พบสินค้า' : 'ยังไม่ได้โหลดไฟล์ Excel — กดปุ่ม “' + ICO['📂'] + 'เลือกไฟล์ Excel” ด้านบน';
     let lastCat = null;
     $('#tbody').innerHTML = rows.length ? rows.map(p => {
       const best = st => both(p) && !tie(p) && cheaper(p) === st;
@@ -626,7 +628,7 @@
       const stores = [['makro','🔴 Makro','bg-red-50 text-red-700 border-red-200'],['ws','🔵 GoWholesale','bg-blue-50 text-blue-700 border-blue-200']];
       const counts = L => { const up = L.filter(r => r.nw > r.old).length; return {up, down: L.length - up}; };
       const row = (st, r) => { const d = r.nw - r.old, pct = Math.abs(d) / r.old * 100;
-        return `<tr class="border-t"><td class="p-2 pl-3 text-slate-500 text-xs whitespace-nowrap">${esc(st==='makro'?r.mk:r.gw)||'-'}</td><td class="p-2">${esc(r.name)}${pct > 50 ? ' <span class="ml-1 rounded bg-amber-100 px-1.5 text-xs text-amber-800" title="ราคาเปลี่ยนเกิน 50% อาจเป็นการเปลี่ยนขนาด/หน่วย หรือรหัสผิดใน Excel">⚠️ ตรวจสอบ</span>' : ''}</td><td class="p-2 whitespace-nowrap">${money(r.old)} → <b>${money(r.nw)}</b></td><td class="p-2 whitespace-nowrap ${d>0?'text-red-600':'text-emerald-600'}">${d>0?'▲ แพงขึ้น':'▼ ถูกลง'} ${r3(Math.abs(d)).toLocaleString('th-TH')} บาท</td></tr>`; };
+        return `<tr class="border-t"><td class="p-2 pl-3 text-slate-500 text-xs whitespace-nowrap">${esc(st==='makro'?r.mk:r.gw)||'-'}</td><td class="p-2">${esc(r.name)}${pct > 50 ? ' <span class="ml-1 rounded bg-amber-100 px-1.5 text-xs text-amber-800" title="ราคาเปลี่ยนเกิน 50% อาจเป็นการเปลี่ยนขนาด/หน่วย หรือรหัสผิดใน Excel">' + ICO['⚠️'] + 'ตรวจสอบ</span>' : ''}</td><td class="p-2 whitespace-nowrap">${money(r.old)} → <b>${money(r.nw)}</b></td><td class="p-2 whitespace-nowrap ${d>0?'text-red-600':'text-emerald-600'}">${d>0?'▲ แพงขึ้น':'▼ ถูกลง'} ${r3(Math.abs(d)).toLocaleString('th-TH')} บาท</td></tr>`; };
       const box = ([st, label, colour], L) => { if (!L.length) return ''; const c = counts(L);
         return `<article class="overflow-hidden rounded-xl border ${colour.split(' ').pop()}">
           <header class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 font-semibold ${colour}"><span>${label} <span class="font-normal text-sm">· ${L.length} รายการ</span></span><span class="text-sm font-normal"><span class="text-red-600">▲ แพงขึ้น ${c.up}</span> · <span class="text-emerald-600">▼ ถูกลง ${c.down}</span></span></header>
