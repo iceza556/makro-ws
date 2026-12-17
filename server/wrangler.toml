@@ -1,0 +1,17 @@
+# Cloudflare Workers: ตั้งค่า Root directory = server เวลาเชื่อมกับ GitHub
+name = "makro-ws"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+keep_vars = true   # ไม่ลบตัวแปรที่ตั้งไว้ในหน้า Cloudflare ตอน deploy
+
+[build]
+command = "mkdir -p public && cp ../index.html public/index.html"
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = true
+
+# ค่าอื่นๆ (TENANT_ID, CLIENT_ID, CLIENT_SECRET, FILE_LINK, FILE_NAME, SITE_PASSWORD, SESSION_SECRET)
+# ตั้งในหน้า Cloudflare > Settings > Variables and Secrets ห้ามใส่ในไฟล์นี้ (repo เป็นสาธารณะ)
+

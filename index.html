@@ -173,6 +173,9 @@
   } catch(e){}
   const OD_ENABLED = false;   // ปิดระบบล็อกอิน Microsoft ไว้ก่อน (รอสร้างแอป Entra ใหม่ + IT อนุมัติ) เปลี่ยนเป็น true เพื่อเปิดใช้อีกครั้ง
   const odOn = () => !!(OD_ENABLED && OD.clientId && OD.fileLink && window.msal);
+  // เซิร์ฟเวอร์ของบริษัท: เซิร์ฟเวอร์ดึงไฟล์ Excel จาก Teams เอง (อ่านอย่างเดียว) ผู้ใช้ไม่ต้องล็อกอิน Microsoft แค่ใส่รหัสผ่านเว็บ
+  const svOn = () => !!document.querySelector('meta[name="mw-server"]');
+  let svMod = null, svBusy = false;
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const money = n => n == null ? '-' : '฿' + Number(n).toLocaleString('th-TH', {maximumFractionDigits: 2});
@@ -431,8 +434,8 @@
     needPerm = !!perm;
     const el = $('#fileStatus'), cls = {ok:'bg-emerald-50 text-emerald-700', warn:'bg-amber-50 text-amber-700', err:'bg-red-50 text-red-700', idle:'bg-slate-100 text-slate-600'}[kind];
     el.className = 'rounded-full px-3 py-1 ' + cls; setIco(el, msg);
-    setIco($('#connectBtn'), odOn() ? (odAcct ? '🔄 โหลดจาก OneDrive' : '👤 เข้าสู่ระบบ Microsoft') : needPerm && fileHandle ? '✅ อนุญาตให้อ่านไฟล์ Excel' : (fileHandle || S.file ? '📂 เปลี่ยนไฟล์ Excel' : '📂 เลือกไฟล์ Excel'));
-    $('#reloadBtn').classList.toggle('hidden', !((fileHandle || projPath) && kind === 'ok'));
+    setIco($('#connectBtn'), svOn() ? '🔄 โหลดราคาล่าสุด' : odOn() ? (odAcct ? '🔄 โหลดจาก OneDrive' : '👤 เข้าสู่ระบบ Microsoft') : needPerm && fileHandle ? '✅ อนุญาตให้อ่านไฟล์ Excel' : (fileHandle || S.file ? '📂 เปลี่ยนไฟล์ Excel' : '📂 เลือกไฟล์ Excel'));
+    $('#reloadBtn').classList.toggle('hidden', svOn() || !((fileHandle || projPath) && kind === 'ok'));
   }
 
   // ================= cart =================
@@ -767,6 +770,7 @@
   function startPoll(){ stopPoll(); pollTimer = setInterval(() => { if (!document.hidden) check(false); }, POLL_MS); }
   function stopPoll(){ if (pollTimer) clearInterval(pollTimer); pollTimer = null; }
   async function connect(){
+    if (svOn()){ svLoad(true); return; }
     if (odOn() && odApp){ if (odAcct) odLoad(true); else odApp.loginRedirect({scopes: OD_SCOPES}).catch(e => setStatus('err', '⚠️ ' + e.message)); return; }
     if (fileHandle && needPerm){
       try { if (await fileHandle.requestPermission({mode:'read'}) === 'granted'){ await check(false, true); startPoll(); }
@@ -877,7 +881,41 @@
     document.addEventListener('visibilitychange', () => { if (!document.hidden) odLoad(false); });
     return true;
   }
+  // ================= เซิร์ฟเวอร์ (ดึงจาก Teams อัตโนมัติ) =================
+  async function svGet(path){
+    const r = await fetch(path, {cache: 'no-store', credentials: 'same-origin'});
+    if (r.status === 401){ location.href = 'login'; throw new Error('ต้องใส่รหัสผ่านใหม่'); }
+    if (!r.ok){ let m = ''; try { m = (await r.json()).error || ''; } catch(e){} throw new Error(m || 'ดึงราคาไม่สำเร็จ (' + r.status + ')'); }
+    return r;
+  }
+  async function svLoad(force){
+    if (svBusy) return;
+    svBusy = true;
+    try {
+      const it = await (await svGet('api/meta')).json();
+      if (force || it.mod !== svMod){
+        const same = !force && S.data && S.file && S.file.name === it.name && S.file.mod === it.mod;   // ข้อมูลที่เก็บไว้คือไฟล์เวอร์ชันนี้อยู่แล้ว
+        if (!same){
+          setStatus('idle', '🔄 กำลังโหลดราคาล่าสุด...');
+          const r = await svGet('api/file?v=' + encodeURIComponent(it.etag || it.mod)), buf = new Uint8Array(await r.arrayBuffer());
+          applyFile(buf, {name: it.name, lastModified: it.mod, size: it.size}, force);
+        }
+        svMod = it.mod;
+      }
+      setStatus('ok', `เชื่อมกับ ${it.name} อัปเดตอัตโนมัติเมื่อไฟล์เปลี่ยน`);
+    } catch(e){ setStatus(S.data ? 'warn' : 'err', '⚠️ ' + (e && e.message || e)); }
+    finally { svBusy = false; }
+  }
+  async function svInit(){
+    if (!svOn()) return false;
+    await svLoad(false);
+    setInterval(() => { if (!document.hidden) svLoad(false); }, 60000);
+    window.addEventListener('focus', () => svLoad(false));
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) svLoad(false); });
+    return true;
+  }
   async function initFile(){
+    if (await svInit()) return;
     if (await odInit()) return;
     if (!canPick && await projInit()) return;
     if (!canPick){ setStatus(S.data ? 'warn' : 'idle', S.data ? 'แสดงข้อมูลที่โหลดไว้ล่าสุด เบราว์เซอร์นี้อัปเดตอัตโนมัติไม่ได้' : 'ยังไม่ได้เลือกไฟล์ Excel'); return; }
