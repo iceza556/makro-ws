@@ -807,6 +807,7 @@
     return true;
   }
   // ================= OneDrive =================
+  const odLink = u => { u = u.trim(); try { const q = new URL(u).searchParams.get('objectUrl'); if (q) return q; } catch(e){} return u; };   // ลิงก์จาก Teams (teams.microsoft.com/l/file/...) ใช้ที่อยู่ไฟล์ SharePoint ข้างใน
   const odShareId = u => 'u!' + btoa(unescape(encodeURIComponent(u.trim()))).replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-');
   async function odToken(){
     const req = {scopes: OD_SCOPES, account: odAcct};
@@ -823,7 +824,7 @@
     if (!odAcct || odBusy) return;
     odBusy = true;
     try {
-      const base = '/shares/' + odShareId(OD.fileLink) + '/driveItem';
+      const base = '/shares/' + odShareId(odLink(OD.fileLink)) + '/driveItem';
       const it = await odGet(base + '?$select=name,eTag,cTag,size'); if (!it) return;
       const tag = it.cTag || it.eTag;
       if (force || tag !== odTag){
