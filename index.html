@@ -768,7 +768,7 @@
   function startPoll(){ stopPoll(); pollTimer = setInterval(() => { if (!document.hidden) check(false); }, POLL_MS); }
   function stopPoll(){ if (pollTimer) clearInterval(pollTimer); pollTimer = null; }
   async function connect(){
-    if (odOn() && odApp){ if (odAcct) odLoad(true); else odApp.loginRedirect({scopes: OD_SCOPES}).catch(e => setStatus('err', '⚠️ ' + e.message)); return; }
+    if (odOn() && odApp){ if (odAcct) odLoad(true); else odApp.loginRedirect({scopes: OD_SCOPES, prompt: 'select_account'}).catch(e => setStatus('err', '⚠️ ' + e.message)); return; }
     if (fileHandle && needPerm){
       try { if (await fileHandle.requestPermission({mode:'read'}) === 'granted'){ await check(false, true); startPoll(); }
         else setStatus('warn', 'ไม่ได้รับอนุญาตให้อ่านไฟล์ กดปุ่มอีกครั้งเพื่อเลือกไฟล์ Excel'); }   // ไม่ติดวนขออนุญาต: กดครั้งต่อไปเปิดหน้าต่างเลือกไฟล์
