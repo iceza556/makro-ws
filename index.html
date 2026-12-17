@@ -877,13 +877,6 @@
     return true;
   }
   async function initFile(){
-    if (new URLSearchParams(location.search).has('demo')){   // ?demo = เปิดดูด้วยข้อมูลตัวอย่าง (ไม่ใช่ราคาจริง)
-      try { const r = await fetch('sample.xlsx', {cache: 'no-store'}); const buf = await r.arrayBuffer();
-        applyFile(buf, {name: 'ข้อมูลตัวอย่าง.xlsx', lastModified: Date.now(), size: buf.byteLength}, true);
-        setStatus('warn', 'กำลังแสดงข้อมูลตัวอย่าง ไม่ใช่ราคาจริง'); }
-      catch(e){ setStatus('err', '⚠️ โหลดข้อมูลตัวอย่างไม่สำเร็จ'); }
-      return;
-    }
     if (await odInit()) return;
     if (!canPick && await projInit()) return;
     if (!canPick){ setStatus(S.data ? 'warn' : 'idle', S.data ? 'แสดงข้อมูลที่โหลดไว้ล่าสุด เบราว์เซอร์นี้อัปเดตอัตโนมัติไม่ได้' : 'ยังไม่ได้เลือกไฟล์ Excel'); return; }
