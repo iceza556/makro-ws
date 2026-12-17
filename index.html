@@ -990,6 +990,9 @@
     if (S.data){ if (await saveData()) save(); }                       // ย้ายข้อมูลชุดเก่าจาก localStorage ไป IndexedDB
     else { let d = null; try { d = await idb('readonly', s => s.get('data')); } catch(e){}
       if (!S.data) S.data = d || null; }                                  // ถ้าระหว่างรอ ผู้ใช้เลือกไฟล์ไปแล้ว ไม่เอาข้อมูลเก่าทับ
+    if (S.file && S.file.name === 'ข้อมูลตัวอย่าง.xlsx'){   // ล้างข้อมูลตัวอย่างที่เคยเปิดดูไว้ในเครื่อง
+      S.data = null; S.file = null; try { await idb('readwrite', s => s.delete('data')); } catch(e){}
+    }
     relinkCarts(); save();
     renderAll();
     initFile();
