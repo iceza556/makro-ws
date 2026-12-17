@@ -416,11 +416,19 @@
   }
   let needPerm = false;   // true เฉพาะตอนเบราว์เซอร์ต้องขออนุญาตอ่านไฟล์อีกครั้ง
   let projPath = null;    // ไฟล์ Excel ในโปรเจกต์ที่กำลังเชื่อมอยู่
+  // ไอคอนขาวดำ (เส้น สีตามตัวอักษร) แทนอิโมจิ 👤 ⚠️ ✅ 🔄 ในแถบสถานะและปุ่มไฟล์
+  const ICO = (d => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-0.125em;margin-right:.35em">' + v + '</svg>'])))({
+    '👤': '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',
+    '⚠️': '<path d="M12 3 2 21h20Z"/><path d="M12 10v4"/><path d="M12 17.5h.01"/>',
+    '✅': '<path d="m5 12 5 5 9-10"/>',
+    '🔄': '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>'
+  });
+  const setIco = (el, t) => { const k = Object.keys(ICO).find(k => t.startsWith(k)); if (k) el.innerHTML = ICO[k] + esc(t.slice(k.length).trimStart()); else el.textContent = t; };
   function setStatus(kind, msg, perm){
     needPerm = !!perm;
     const el = $('#fileStatus'), cls = {ok:'bg-emerald-50 text-emerald-700', warn:'bg-amber-50 text-amber-700', err:'bg-red-50 text-red-700', idle:'bg-slate-100 text-slate-600'}[kind];
-    el.className = 'rounded-full px-3 py-1 ' + cls; el.textContent = msg;
-    $('#connectBtn').textContent = odOn() ? (odAcct ? '🔄 โหลดจาก OneDrive' : '👤 เข้าสู่ระบบ Microsoft') : needPerm && fileHandle ? '✅ อนุญาตให้อ่านไฟล์ Excel' : (fileHandle || S.file ? '📂 เปลี่ยนไฟล์ Excel' : '📂 เลือกไฟล์ Excel');
+    el.className = 'rounded-full px-3 py-1 ' + cls; setIco(el, msg);
+    setIco($('#connectBtn'), odOn() ? (odAcct ? '🔄 โหลดจาก OneDrive' : '👤 เข้าสู่ระบบ Microsoft') : needPerm && fileHandle ? '✅ อนุญาตให้อ่านไฟล์ Excel' : (fileHandle || S.file ? '📂 เปลี่ยนไฟล์ Excel' : '📂 เลือกไฟล์ Excel'));
     $('#reloadBtn').classList.toggle('hidden', !((fileHandle || projPath) && kind === 'ok'));
   }
 
