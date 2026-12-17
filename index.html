@@ -461,13 +461,13 @@
           + (sus ? ` <span class="ml-1 whitespace-nowrap rounded bg-amber-100 px-1.5 text-xs text-amber-800" title="Makro ${money(p.makroPrice)} กับ GoWholesale ${money(p.wholesalePrice)} ต่างกันเกินครึ่ง อาจพิมพ์ผิดหรือคนละขนาดใน Excel (ไม่นับในยอดประหยัด)">${ICO['⚠️']}ตรวจสอบราคา</span>` : '');
       html[it.store] += `<div class="p-3 text-sm space-y-2">
         <div class="flex justify-between gap-2"><div><span class="text-slate-400">${esc(codes(p).join(' · '))}</span> <b>${esc(p.name)}</b><div class="text-slate-500">${esc([p.brand, p.spec].filter(Boolean).join(' · '))} · ${sub}</div></div><b>${unit != null ? money(unit*it.qty) : ''}</b></div>
-        <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center gap-1.5 sm:flex-wrap sm:gap-2">
           <button data-act="dec" data-id="${esc(p.id)}" class="w-8 h-8 border rounded-lg">−</button>
-          <input type="number" step="any" min="0" value="${it.qty}" data-qty="${esc(p.id)}" class="w-20 text-center border rounded-lg py-1">
+          <input type="number" step="any" min="0" value="${it.qty}" data-qty="${esc(p.id)}" class="w-14 sm:w-20 text-center border rounded-lg py-1">
           <button data-act="inc" data-id="${esc(p.id)}" class="w-8 h-8 border rounded-lg">+</button>
-          <span class="text-slate-500">${unitTxt(p)}</span>
-          ${both(p) ? `<button data-act="swap" data-id="${esc(p.id)}" class="ml-auto border rounded-lg px-2 py-1">${ICO['⇄']}สลับร้าน</button>` : '<span class="ml-auto"></span>'}
-          <button data-act="del" data-id="${esc(p.id)}" class="border border-red-200 text-red-600 rounded-lg px-2 py-1">ลบ</button>
+          <span class="text-slate-500 truncate">${unitTxt(p)}</span>
+          ${both(p) ? `<button data-act="swap" data-id="${esc(p.id)}" class="ml-auto shrink-0 whitespace-nowrap border rounded-lg px-2 py-1">${ICO['⇄']}<span class="hidden sm:inline">สลับร้าน</span><span class="sm:hidden">สลับ</span></button>` : '<span class="ml-auto"></span>'}
+          <button data-act="del" data-id="${esc(p.id)}" class="shrink-0 whitespace-nowrap border border-red-200 text-red-600 rounded-lg px-2 py-1">ลบ</button>
         </div></div>`;
     });
     if (moved) save();
