@@ -420,7 +420,7 @@
     needPerm = !!perm;
     const el = $('#fileStatus'), cls = {ok:'bg-emerald-50 text-emerald-700', warn:'bg-amber-50 text-amber-700', err:'bg-red-50 text-red-700', idle:'bg-slate-100 text-slate-600'}[kind];
     el.className = 'rounded-full px-3 py-1 ' + cls; el.textContent = msg;
-    $('#connectBtn').textContent = odOn() ? (odAcct ? '🔄 โหลดจาก OneDrive' : '🔑 เข้าสู่ระบบ Microsoft') : needPerm && fileHandle ? '🔓 อนุญาตให้อ่านไฟล์ Excel' : (fileHandle || S.file ? '📂 เปลี่ยนไฟล์ Excel' : '📂 เลือกไฟล์ Excel');
+    $('#connectBtn').textContent = odOn() ? (odAcct ? '🔄 โหลดจาก OneDrive' : '👤 เข้าสู่ระบบ Microsoft') : needPerm && fileHandle ? '✅ อนุญาตให้อ่านไฟล์ Excel' : (fileHandle || S.file ? '📂 เปลี่ยนไฟล์ Excel' : '📂 เลือกไฟล์ Excel');
     $('#reloadBtn').classList.toggle('hidden', !((fileHandle || projPath) && kind === 'ok'));
   }
 
@@ -737,10 +737,10 @@
       if (force || stale){
         if (!force && !fresh){
           if (sig === failedSig) return;                                   // ไฟล์เวอร์ชันนี้อ่านไม่ได้แล้ว รอจนไฟล์เปลี่ยนอีก
-          if (sig !== pendingSig){ pendingSig = sig; pendingAt = Date.now(); setStatus('idle', '⏳ พบการแก้ไขไฟล์ Excel รอให้บันทึกเสร็จ...'); return; }
+          if (sig !== pendingSig){ pendingSig = sig; pendingAt = Date.now(); setStatus('idle', '🔄 พบการแก้ไขไฟล์ Excel รอให้บันทึกเสร็จ...'); return; }
           if (Date.now() - pendingAt < STABLE_MS || typing()) return;      // รอให้ไฟล์นิ่ง และไม่ทับตอนกำลังพิมพ์จำนวน
         }
-        setStatus('idle', '⏳ กำลังอ่านไฟล์ Excel...');
+        setStatus('idle', '🔄 กำลังอ่านไฟล์ Excel...');
         await new Promise(r => setTimeout(r, 30));                         // ให้หน้าจอแสดงสถานะก่อนเริ่มอ่าน
         try { applyFile(await f.arrayBuffer(), f, force); failedSig = null; }
         catch(e){ if (!(e && (e.name === 'NotReadableError' || e.name === 'NotFoundError'))) failedSig = sig; throw e; }   // ไฟล์ถูกล็อกชั่วคราว = ลองอ่านใหม่รอบหน้า
@@ -748,8 +748,8 @@
       }
       setStatus('ok', `เชื่อมกับ ${f.name} อัปเดตอัตโนมัติเมื่อไฟล์เปลี่ยน`);
     } catch(e){
-      if (e && e.name === 'NotAllowedError'){ stopPoll(); setStatus('warn', '🔒 ต้องกดอนุญาตให้อ่านไฟล์ Excel อีกครั้ง', true); }
-      else if (e && (e.name === 'NotFoundError' || e.name === 'NotReadableError')) setStatus('warn', '⏳ ไฟล์กำลังถูกบันทึก/ไม่พบไฟล์ จะลองใหม่อัตโนมัติ');
+      if (e && e.name === 'NotAllowedError'){ stopPoll(); setStatus('warn', '⚠️ ต้องกดอนุญาตให้อ่านไฟล์ Excel อีกครั้ง', true); }
+      else if (e && (e.name === 'NotFoundError' || e.name === 'NotReadableError')) setStatus('warn', '🔄 ไฟล์กำลังถูกบันทึก/ไม่พบไฟล์ จะลองใหม่อัตโนมัติ');
       else setStatus('err', '⚠️ ' + (e && e.message || e));
     } finally { busy = false; if (forceQueued){ forceQueued = false; check(true); } }
   }
@@ -809,7 +809,7 @@
   }
   async function projInit(){
     if (!window.claude || !window.claude.use) return false;
-    setStatus('idle', '⏳ กำลังโหลดไฟล์ Excel...');
+    setStatus('idle', '🔄 กำลังโหลดไฟล์ Excel...');
     try { projFiles = await window.claude.use('files'); } catch(e){ projFiles = null; }
     if (!projFiles || !(await projLoad(false))) return false;
     setInterval(() => { if (!document.hidden) projLoad(false); }, PROJ_POLL_MS);
@@ -840,7 +840,7 @@
       if (force || tag !== odTag){
         const same = !force && S.data && S.file && S.file.name === it.name && S.file.mod === tag;   // ข้อมูลที่เก็บไว้คือไฟล์เวอร์ชันนี้อยู่แล้ว
         if (!same){
-          setStatus('idle', '⏳ กำลังโหลด Excel จาก OneDrive...');
+          setStatus('idle', '🔄 กำลังโหลด Excel จาก OneDrive...');
           const buf = await odGet(base + '/content', true); if (!buf) return;
           applyFile(buf, {name: it.name, lastModified: tag, size: it.size}, force);
         }
@@ -874,7 +874,7 @@
     fileHandle = h;
     let perm = 'prompt'; try { perm = await h.queryPermission({mode:'read'}); } catch(e){}
     if (perm === 'granted'){ await check(false, true); startPoll(); }
-    else setStatus('warn', '🔒 ต้องกดอนุญาตให้อ่านไฟล์ Excel อีกครั้ง', true);
+    else setStatus('warn', '⚠️ ต้องกดอนุญาตให้อ่านไฟล์ Excel อีกครั้ง', true);
   }
   window.addEventListener('focus', () => check(false));
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(false); });
