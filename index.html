@@ -171,7 +171,8 @@
     }
     OD.fileLink = OD.fileLink || saved.f || ''; OD.clientId = OD.clientId || saved.c || ''; if (saved.t) OD.tenant = saved.t;
   } catch(e){}
-  const odOn = () => !!(OD.clientId && OD.fileLink && window.msal);
+  const OD_ENABLED = false;   // ปิดระบบล็อกอิน Microsoft ไว้ก่อน (รอสร้างแอป Entra ใหม่ + IT อนุมัติ) เปลี่ยนเป็น true เพื่อเปิดใช้อีกครั้ง
+  const odOn = () => !!(OD_ENABLED && OD.clientId && OD.fileLink && window.msal);
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const money = n => n == null ? '-' : '฿' + Number(n).toLocaleString('th-TH', {maximumFractionDigits: 2});
