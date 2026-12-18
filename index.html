@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ระบบสั่งซื้อและเทียบราคา Makro vs GoWholesale</title>
-<meta name="claude:search" content="A Thai order and price comparison tool for Makro and GoWholesale. Load an Excel price file, search products, add them to a per-branch cart, and see which store is cheaper, with price history charts. A shopping list and price checker.">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d97706'/%3E%3Cpath d='M21 27L28 13M43 27L36 13' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3Crect x='9' y='25' width='46' height='7' rx='3' fill='white'/%3E%3Cpath d='M13 34H51L47 52Q46.5 55 43.5 55H20.5Q17.5 55 17 52Z' fill='white'/%3E%3Cpath d='M24 38V50M32 38V50M40 38V50' stroke='%23d97706' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
@@ -315,9 +314,7 @@
   try { S = JSON.parse(localStorage.getItem(LS)) || blank(); } catch(e){ S = blank(); }
   if (!S || typeof S !== 'object') S = blank();
   if (!S.carts || typeof S.carts !== 'object' || Array.isArray(S.carts)) S.carts = {};
-  delete S.orders; // เลิกเก็บประวัติการสั่งซื้อแล้ว
   if (!S.branch || ![...$('#branch').options].some(o => o.value === S.branch)) S.branch = blank().branch;
-  try { localStorage.removeItem('makroWs.v2'); } catch(e){} // ลบข้อมูลทดลองชุดเก่า
   // ข้อมูล Excel (ใหญ่) เก็บใน IndexedDB แยกต่างหาก; localStorage เก็บแค่ ตะกร้า/สาขา/ชื่อไฟล์ จะได้ไม่เต็มจนตะกร้าบันทึกไม่ได้
   const save = () => { try { const {data, ...rest} = S; localStorage.setItem(LS, JSON.stringify(rest)); } catch(e){ toast('⚠️ บันทึกตะกร้าไม่สำเร็จ (พื้นที่เบราว์เซอร์เต็ม)'); } };
 
@@ -423,7 +420,6 @@
     $('#roundTxt').textContent = S.file ? `ไฟล์ ${S.file.name} แก้ไขล่าสุด ${fmtDT(S.file.mod)}` : (odOn() ? 'เข้าสู่ระบบ Microsoft เพื่อเริ่ม' : 'เลือกไฟล์ Excel เพื่อเริ่ม');
   }
   let needPerm = false;   // true เฉพาะตอนเบราว์เซอร์ต้องขออนุญาตอ่านไฟล์อีกครั้ง
-  let projPath = null;    // ไฟล์ Excel ในโปรเจกต์ที่กำลังเชื่อมอยู่
   // ไอคอนขาวดำ (เส้น สีตามตัวอักษร) แทนอิโมจิ 👤 ⚠️ ✅ 🔄 ⇄ ในแถบสถานะ ปุ่ม ป้าย และข้อความเด้ง
   const ICO = (d => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-0.125em;margin-right:.35em">' + v + '</svg>'])))({
     '👤': '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/>',
@@ -440,7 +436,7 @@
     const fileLbl = needPerm && fileHandle ? '✅ อนุญาตให้อ่านไฟล์ Excel' : (fileHandle || S.file ? '📂 เปลี่ยนไฟล์ Excel' : '📂 เลือกไฟล์ Excel');
     setIco($('#connectBtn'), odOn() ? (odAcct ? '🔄 โหลดจาก OneDrive' : '👤 เข้าสู่ระบบ Microsoft') : fileLbl);
     setIco($('#pickBtn'), fileLbl); $('#pickBtn').classList.toggle('hidden', !(odOn() && !odAcct));   // ยังไม่ได้ล็อกอิน (เช่น IT ยังไม่อนุมัติ) เลือกไฟล์ Excel เองได้
-    $('#reloadBtn').classList.toggle('hidden', !((fileHandle || projPath) && kind === 'ok'));
+    $('#reloadBtn').classList.toggle('hidden', !(fileHandle && kind === 'ok'));
   }
 
   // ================= cart =================
@@ -802,47 +798,6 @@
     catch(err){ setStatus('err', '⚠️ ' + err.message); }
     e.target.value = '';
   });
-  // ================= อ่าน Excel จากไฟล์ในโปรเจกต์อัตโนมัติ (เปิดหน้าแล้วโหลดเอง ไม่ต้องกดเลือกไฟล์) =================
-  const PROJ_DIR = 'makro-ws', PROJ_POLL_MS = 60000;
-  let projFiles = null, projRev = null, projBusy = false;
-  async function projLoad(force){
-    if (!projFiles || projBusy) return !!projPath;
-    projBusy = true;
-    try {
-      const all = []; let cursor;
-      do { const r = await projFiles.list({path: PROJ_DIR, recursive: true, cursor}); all.push(...r.entries); cursor = r.cursor; } while (cursor);
-      const xl = all.filter(e => !e.isDirectory && /\.(xlsx|xlsm|xls)$/i.test(e.path))
-        .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));   // ใช้ไฟล์ล่าสุด
-      if (!xl.length) return false;
-      const p = xl[0].path;
-      let r = await projFiles.read(p), bytes = r.bytes;
-      if (r.size > bytes.length){   // ไฟล์ใหญ่เกิน 25MB อ่านต่อเป็นช่วง
-        const all8 = new Uint8Array(r.size); all8.set(bytes); let off = bytes.length;
-        while (off < r.size){ const n = await projFiles.read(p, {offset: off}); if (n.revision !== r.revision) throw new Error('ไฟล์เปลี่ยนระหว่างอ่าน จะลองใหม่'); all8.set(n.bytes, off); off += n.bytes.length; }
-        bytes = all8;
-      }
-      const name = p.split('/').pop();
-      if (force || p !== projPath || r.revision !== projRev){
-        const same = !force && S.data && S.file && S.file.name === name && S.file.mod === r.revision;   // ข้อมูลที่เก็บไว้คือไฟล์เวอร์ชันนี้อยู่แล้ว
-        if (!same) applyFile(bytes, {name, lastModified: r.revision, size: r.size}, force);
-        projPath = p; projRev = r.revision;
-      }
-      setStatus('ok', `เชื่อมกับ ${name} อัปเดตอัตโนมัติเมื่อไฟล์เปลี่ยน`);
-      return true;
-    } catch(e){
-      setStatus('err', '⚠️ อ่านไฟล์ Excel ไม่สำเร็จ: ' + (e && (e.message || e.code) || e));
-      return !!projPath;
-    } finally { projBusy = false; }
-  }
-  async function projInit(){
-    if (!window.claude || !window.claude.use) return false;
-    setStatus('idle', '🔄 กำลังโหลดไฟล์ Excel...');
-    try { projFiles = await window.claude.use('files'); } catch(e){ projFiles = null; }
-    if (!projFiles || !(await projLoad(false))) return false;
-    setInterval(() => { if (!document.hidden) projLoad(false); }, PROJ_POLL_MS);
-    window.addEventListener('focus', () => projLoad(false));
-    return true;
-  }
   // ================= OneDrive =================
   const odLink = u => { u = u.trim(); try { const q = new URL(u).searchParams.get('objectUrl'); if (q) return q; } catch(e){} return u; };   // ลิงก์จาก Teams (teams.microsoft.com/l/file/...) ใช้ที่อยู่ไฟล์ SharePoint ข้างใน
   const odShareId = u => 'u!' + btoa(unescape(encodeURIComponent(u.trim()))).replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-');
@@ -896,7 +851,6 @@
   }
   async function initFile(){
     if (await odInit()) return;
-    if (!canPick && await projInit()) return;
     if (!canPick){ setStatus(S.data ? 'warn' : 'idle', S.data ? 'แสดงข้อมูลที่โหลดไว้ล่าสุด เบราว์เซอร์นี้อัปเดตอัตโนมัติไม่ได้' : 'ยังไม่ได้เลือกไฟล์ Excel'); return; }
     const h = await loadHandle();
     if (!h){ setStatus('idle', S.data ? 'แสดงข้อมูลที่โหลดไว้ล่าสุด กดเลือกไฟล์เพื่อเปิดอัปเดตอัตโนมัติ' : 'ยังไม่ได้เลือกไฟล์ Excel'); return; }
@@ -962,7 +916,7 @@
     switch(a){
       case 'connect': connect(); break;
       case 'pick': connect(true); break;
-      case 'reload': projPath ? projLoad(true) : check(true); break;
+      case 'reload': check(true); break;
       case 'order': addToCart(id); break;
       case 'inc': if (it){ it.qty = r3(it.qty + 1); save(); renderCart(); } break;
       case 'dec': if (it){ it.qty = r3(it.qty - 1); if (it.qty <= 0) S.carts[S.branch] = cart().filter(i => i !== it); save(); renderCart(); } break;
@@ -1005,12 +959,8 @@
   window.__wm = { parseWorkbook, applyFile };
   renderAll();
   (async () => {
-    if (S.data){ if (await saveData()) save(); }                       // ย้ายข้อมูลชุดเก่าจาก localStorage ไป IndexedDB
-    else { let d = null; try { d = await idb('readonly', s => s.get('data')); } catch(e){}
-      if (!S.data) S.data = d || null; }                                  // ถ้าระหว่างรอ ผู้ใช้เลือกไฟล์ไปแล้ว ไม่เอาข้อมูลเก่าทับ
-    if (S.file && S.file.name === 'ข้อมูลตัวอย่าง.xlsx'){   // ล้างข้อมูลตัวอย่างที่เคยเปิดดูไว้ในเครื่อง
-      S.data = null; S.file = null; S.carts = {}; try { await idb('readwrite', s => s.delete('data')); } catch(e){}
-    }
+    let d = null; try { d = await idb('readonly', s => s.get('data')); } catch(e){}
+    if (!S.data) S.data = d || null;                                    // ถ้าระหว่างรอ ผู้ใช้เลือกไฟล์ไปแล้ว ไม่เอาข้อมูลเก่าทับ
     booting = false;
     relinkCarts(); save();
     renderAll();
