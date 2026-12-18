@@ -670,7 +670,7 @@
   // ข้อความ LINE แบบสั้น: ร้านละหัวข้อพร้อมยอด, สินค้า 1 บรรทัด (ชื่อ จำนวน ราคา)
   function lineText(){
     const c = cart().filter(live); if (!c.length) return null;
-    const date = new Date().toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric'});
+    const now = new Date(), p2 = n => String(n).padStart(2, '0'), date = `${p2(now.getDate())}/${p2(now.getMonth() + 1)}/${now.getFullYear()}`;   // เช่น 18/12/2026
     const order = {makro:0, ws:1, other:2};
     const groups = new Map();
     [...c].sort((a, b) => order[a.store] - order[b.store]).forEach(i => {
