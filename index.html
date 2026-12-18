@@ -487,7 +487,7 @@
     $('#cartEmpty').classList.toggle('hidden', has); $('#cartGrid').classList.toggle('hidden', !has);
     $('#sumBar').classList.toggle('hidden', !has); $('#sumBar').classList.toggle('flex', has);
     // มือถือ: แถบยอดรวมติดด้านล่างจอตลอด เว้นที่ท้ายหน้าไม่ให้บังรายการสุดท้าย และยกปุ่มขึ้นบนสุดไว้เหนือแถบ
-    document.body.classList.toggle('max-md:pb-32', has); $('#toTop').classList.toggle('max-md:bottom-32', has);
+    document.body.classList.toggle('max-md:pb-32', has); ['#toTop', '#toast', '#undoBar'].forEach(s => $(s).classList.toggle('max-md:bottom-32', has));
     $('#sideM').classList.toggle('max-md:hidden', !html.makro); $('#sideW').classList.toggle('max-md:hidden', !html.ws);
     $('#sideO').classList.toggle('hidden', !html.other);
     $('#totMakro').textContent = money(tot.makro); $('#totWs').textContent = money(tot.ws);
