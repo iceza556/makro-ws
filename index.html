@@ -67,7 +67,7 @@
         <div id="cartOther" class="divide-y"></div>
       </div>
     </div>
-    <div id="sumBar" class="bg-slate-800 text-white rounded-xl p-3 sm:p-4 max-md:sticky max-md:bottom-2 max-md:z-30 max-md:shadow-lg flex flex-wrap items-center justify-between gap-3">
+    <div id="sumBar" class="bg-slate-800 text-white rounded-xl p-3 sm:p-4 max-md:fixed max-md:inset-x-2 max-md:bottom-2 max-md:z-30 max-md:shadow-lg flex flex-wrap items-center justify-between gap-3">
       <div class="flex gap-4 sm:gap-6">
         <div><div class="text-xs text-slate-300">ยอดรวมทั้งหมด</div><div id="grand" class="text-xl sm:text-2xl font-bold"></div></div>
         <div><div class="text-xs text-slate-300">ประหยัดไปได้</div><div id="saved" class="text-xl sm:text-2xl font-bold text-emerald-300"></div>
@@ -142,7 +142,7 @@
 </div>
 
 <!-- ปุ่มลอยขึ้นบนสุด: แสดงเฉพาะตอนเลื่อนลงมาแล้ว -->
-<button data-act="toTop" id="toTop" title="ขึ้นบนสุด" aria-label="ขึ้นบนสุด" class="pointer-events-none fixed bottom-5 max-md:bottom-40 right-4 z-40 flex h-11 w-11 items-center justify-center rounded-full bg-slate-800/80 text-xl text-white opacity-0 shadow-lg transition-opacity hover:bg-slate-900"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
+<button data-act="toTop" id="toTop" title="ขึ้นบนสุด" aria-label="ขึ้นบนสุด" class="pointer-events-none fixed bottom-5 right-4 z-40 flex h-11 w-11 items-center justify-center rounded-full bg-slate-800/80 text-xl text-white opacity-0 shadow-lg transition-opacity hover:bg-slate-900"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
 <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2 rounded-lg z-50 text-sm"></div>
 <div id="undoBar" class="hidden fixed bottom-16 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2 rounded-lg z-50 text-sm whitespace-nowrap"></div>
 
@@ -485,6 +485,8 @@
     const has = c.length > 0;
     $('#cartEmpty').classList.toggle('hidden', has); $('#cartGrid').classList.toggle('hidden', !has);
     $('#sumBar').classList.toggle('hidden', !has); $('#sumBar').classList.toggle('flex', has);
+    // มือถือ: แถบยอดรวมติดด้านล่างจอตลอด เว้นที่ท้ายหน้าไม่ให้บังรายการสุดท้าย และยกปุ่มขึ้นบนสุดไว้เหนือแถบ
+    document.body.classList.toggle('max-md:pb-40', has); $('#toTop').classList.toggle('max-md:bottom-40', has);
     $('#sideM').classList.toggle('max-md:hidden', !html.makro); $('#sideW').classList.toggle('max-md:hidden', !html.ws);
     $('#sideO').classList.toggle('hidden', !html.other);
     $('#totMakro').textContent = money(tot.makro); $('#totWs').textContent = money(tot.ws);
