@@ -1,1 +1,16 @@
 # makro-ws
+## ไฟล์ในโฟลเดอร์ vendor/
+
+เว็บโหลดไลบรารีจากไฟล์ในเว็บเอง ไม่พึ่ง CDN ภายนอก (ยกเว้นฟอนต์ Sarabun จาก Google Fonts)
+
+- `vendor/tailwind.css` สร้างจาก Tailwind CSS 3.4.17 ตามคลาสที่ใช้ใน `index.html`
+- `vendor/xlsx.full.min.js` SheetJS 0.20.3 (จาก cdn.sheetjs.com)
+- `vendor/msal-browser.min.js` @azure/msal-browser 3.30.0 (จาก npm)
+
+**ถ้าแก้ `index.html` แล้วใส่คลาส Tailwind ใหม่ ต้องสร้าง CSS ใหม่** ไม่งั้นคลาสใหม่จะไม่มีผล:
+
+```
+npx tailwindcss@3.4.17 -i vendor/tailwind.src.css -o vendor/tailwind.css --minify
+```
+
+ย้อนกลับไปใช้ CDN แบบเดิม: `git revert <commit ที่ย้ายไฟล์>` (tag `before-selfhost` คือจุดก่อนย้าย)
