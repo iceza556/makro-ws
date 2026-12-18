@@ -426,6 +426,7 @@
     '⚠️': '<path d="M12 3 2 21h20Z"/><path d="M12 10v4"/><path d="M12 17.5h.01"/>',
     '✅': '<path d="m5 12 5 5 9-10"/>',
     '🔄': '<path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/>',
+    'ⓘ': '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.5h.01"/>',
     '⇄': '<path d="M4 8h15l-4-4"/><path d="M20 16H5l4 4"/>'
   });
   const setIco = (el, t) => { const k = Object.keys(ICO).find(k => t.startsWith(k)); if (k) el.innerHTML = ICO[k] + esc(t.slice(k.length).trimStart()); else el.textContent = t; };
@@ -579,7 +580,7 @@
       const head = oCatF === 'all' && p.cat !== lastCat ? `<tr class="bg-slate-100"><td colspan="6" class="px-3 py-1.5 font-semibold text-slate-700">${esc(lastCat = p.cat)}</td></tr>` : '';
       return head + `<tr class="border-t">
         <td class="p-2 md:p-3 text-slate-500 text-xs">${codes(p).map(esc).join('<br>') || '-'}</td>
-        <td class="p-2 md:p-3 font-semibold">${esc(p.name)}${p.brand?`<div class="text-xs font-normal text-slate-500">${esc(p.brand)}</div>`:''}${p.note?`<div class="text-xs font-normal text-amber-700">📝 ${esc(p.note)}</div>`:''}</td>
+        <td class="p-2 md:p-3 font-semibold">${esc(p.name)}${p.brand?`<div class="text-xs font-normal text-slate-500">${esc(p.brand)}</div>`:''}${p.note?`<div class="text-xs font-normal text-amber-700">${ICO['ⓘ']}${esc(p.note)}</div>`:''}</td>
         <td class="p-3 text-slate-600">${esc(p.spec || '-')}${unitLine(p)}</td>
         <td class="p-2 md:p-3">${priceCell(p)}</td>
         <td class="p-3">${shopPill(p)}</td>
@@ -588,7 +589,7 @@
     lastCat = null;
     $('#oMobile').innerHTML = rows.length ? rows.map(p => {
       const head = oCatF === 'all' && p.cat !== lastCat ? `<h3 class="pt-2 font-semibold text-slate-700">${esc(lastCat = p.cat)}</h3>` : '';
-      return head + `<article class="rounded-lg border border-slate-200 p-3 text-sm"><div><b>${esc(p.name)}</b><div class="text-xs text-slate-500">${esc([...codes(p), p.brand, p.spec].filter(Boolean).join(' · '))}</div>${p.note?`<div class="mt-1 text-xs text-amber-700">📝 ${esc(p.note)}</div>`:''}</div><div class="mt-1.5">${shopPill(p, true)}</div><div class="mt-2 grid grid-cols-2 gap-2"><div class="rounded-lg px-2.5 py-1.5"><div class="text-[11px] text-slate-500">ราคาอ้างอิง</div>${p.refText ? `<b>${esc(p.refText)}</b>` : '<span class="text-slate-400">ยังไม่มีราคา</span>'}</div></div><button data-act="order" data-id="${esc(p.id)}" class="mt-2 w-full bg-amber-600 text-white rounded-lg px-3 py-1.5 font-semibold">+ สั่งซื้อ</button></article>`;
+      return head + `<article class="rounded-lg border border-slate-200 p-3 text-sm"><div><b>${esc(p.name)}</b><div class="text-xs text-slate-500">${esc([...codes(p), p.brand, p.spec].filter(Boolean).join(' · '))}</div>${p.note?`<div class="mt-1 text-xs text-amber-700">${ICO['ⓘ']}${esc(p.note)}</div>`:''}</div><div class="mt-1.5">${shopPill(p, true)}</div><div class="mt-2 grid grid-cols-2 gap-2"><div class="rounded-lg px-2.5 py-1.5"><div class="text-[11px] text-slate-500">ราคาอ้างอิง</div>${p.refText ? `<b>${esc(p.refText)}</b>` : '<span class="text-slate-400">ยังไม่มีราคา</span>'}</div></div><button data-act="order" data-id="${esc(p.id)}" class="mt-2 w-full bg-amber-600 text-white rounded-lg px-3 py-1.5 font-semibold">+ สั่งซื้อ</button></article>`;
     }).join('') : `<p class="py-6 text-center text-sm text-slate-400">ไม่พบสินค้า</p>`;
   }
   function renderTable(){
@@ -608,7 +609,7 @@
       const head = catF === 'all' && p.cat !== lastCat ? `<tr class="bg-slate-100"><td colspan="7" class="px-3 py-1.5 font-semibold text-slate-700">${esc(lastCat = p.cat)}</td></tr>` : '';
       return head + `<tr class="border-t">
         <td class="p-2 md:p-3 text-slate-500 text-xs">${codes(p).map(esc).join('<br>') || '-'}</td>
-        <td class="p-2 md:p-3 font-semibold">${esc(p.name)}${p.brand?`<div class="text-xs font-normal text-slate-500">${esc(p.brand)}</div>`:''}${p.note?`<div class="text-xs font-normal text-amber-700">📝 ${esc(p.note)}</div>`:''}</td>
+        <td class="p-2 md:p-3 font-semibold">${esc(p.name)}${p.brand?`<div class="text-xs font-normal text-slate-500">${esc(p.brand)}</div>`:''}${p.note?`<div class="text-xs font-normal text-amber-700">${ICO['ⓘ']}${esc(p.note)}</div>`:''}</td>
         <td class="p-3 text-slate-600">${esc(p.spec || '-')}${unitLine(p)}</td>
         <td data-chart="${esc(p.id)}" class="p-2 md:p-3 cursor-help ${best('makro')?'bg-emerald-50':''}">${cell('makro', p.makroPrice, p.prevMakroPrice)}</td>
         <td data-chart="${esc(p.id)}" class="p-2 md:p-3 cursor-help ${best('ws')?'bg-emerald-50':''}">${cell('ws', p.wholesalePrice, p.prevWholesalePrice)}</td>
@@ -621,7 +622,7 @@
       const cardPrice = (st, val, prev) => val == null ? '<span class="text-slate-400">ไม่มีขาย</span>' : `<b class="${best(st)?'text-emerald-700':''}">${m2(val)}</b>${arrow(val, prev)}`;
       const head = catF === 'all' && p.cat !== lastCat ? `<h3 class="pt-2 font-semibold text-slate-700">${esc(lastCat = p.cat)}</h3>` : '';
       const prices = cheaper(p) === 'other' ? '' : `<div data-chart="${esc(p.id)}" class="mt-2 grid grid-cols-2 gap-2"><div class="rounded-lg px-2.5 py-1.5 ${best('makro')?'bg-emerald-50':''}"><div class="text-[11px] text-slate-500">Makro</div>${cardPrice('makro', p.makroPrice, p.prevMakroPrice)}</div><div class="rounded-lg px-2.5 py-1.5 ${best('ws')?'bg-emerald-50':''}"><div class="text-[11px] text-slate-500">GoWholesale</div>${cardPrice('ws', p.wholesalePrice, p.prevWholesalePrice)}</div></div>`;
-      return head + `<article class="rounded-lg border border-slate-200 p-3 text-sm"><div><b>${esc(p.name)}</b><div class="text-xs text-slate-500">${esc([...codes(p), p.brand, p.spec].filter(Boolean).join(' · '))}</div>${p.note?`<div class="mt-1 text-xs text-amber-700">📝 ${esc(p.note)}</div>`:''}</div><div class="mt-1.5">${pillHtml(p, true)}</div>${prices}<button data-act="order" data-id="${esc(p.id)}" class="mt-2 w-full ${btnColor(p)} text-white rounded-lg px-3 py-1.5 font-semibold">+ สั่งซื้อ</button></article>`;
+      return head + `<article class="rounded-lg border border-slate-200 p-3 text-sm"><div><b>${esc(p.name)}</b><div class="text-xs text-slate-500">${esc([...codes(p), p.brand, p.spec].filter(Boolean).join(' · '))}</div>${p.note?`<div class="mt-1 text-xs text-amber-700">${ICO['ⓘ']}${esc(p.note)}</div>`:''}</div><div class="mt-1.5">${pillHtml(p, true)}</div>${prices}<button data-act="order" data-id="${esc(p.id)}" class="mt-2 w-full ${btnColor(p)} text-white rounded-lg px-3 py-1.5 font-semibold">+ สั่งซื้อ</button></article>`;
     }).join('') : `<p class="py-6 text-center text-sm text-slate-400">${none}</p>`;
   }
 
