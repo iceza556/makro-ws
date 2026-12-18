@@ -13,4 +13,4 @@
 npx tailwindcss@3.4.17 -i vendor/tailwind.src.css -o vendor/tailwind.css --minify
 ```
 
-ย้อนกลับไปใช้ CDN แบบเดิม: `git revert <commit ที่ย้ายไฟล์>` (tag `before-selfhost` คือจุดก่อนย้าย)
+ย้อนกลับไปใช้ CDN แบบเดิม: `git revert 73a66f1`
