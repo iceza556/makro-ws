@@ -8,7 +8,7 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d97706'/%3E%3Cpath d='M21 27L28 13M43 27L36 13' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3Crect x='9' y='25' width='46' height='7' rx='3' fill='white'/%3E%3Cpath d='M13 34H51L47 52Q46.5 55 43.5 55H20.5Q17.5 55 17 52Z' fill='white'/%3E%3Cpath d='M24 38V50M32 38V50M40 38V50' stroke='%23d97706' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@azure/msal-browser@3.30.0/lib/msal-browser.min.js"></script>
 <style>
   body{font-family:'Sarabun',system-ui,sans-serif;background:#f4f5f7;color:#1f2937}
@@ -263,6 +263,9 @@
       else catalogs.push([n, aoa]);
     });
     weekly.sort((a,b) => new Date(a.date) - new Date(b.date));
+    // ชีตวันที่ซ้ำ (เช่น ก๊อปชีตแล้วได้ "1.12.69 (2)") ใช้ชีตที่อยู่หลังสุดในไฟล์ ชีตอื่นข้าม (sort คงลำดับเดิมของชีตวันเดียวกัน)
+    const dupSheets = [];
+    for (let i = weekly.length - 1; i > 0; i--) if (weekly[i-1].date === weekly[i].date){ dupSheets.push(weekly[i-1].sheet); weekly.splice(i-1, 1); }
     const keyOf = p => p.mk ? 'M' + p.mk : p.gw ? 'G' + p.gw : 'N' + p.name + '|' + p.spec;
     // คีย์ที่ซ้ำกันหลายแถว = กำกวม (เก็บเป็น null) จะไม่ถูกใช้จับคู่
     const lookup = items => { const m = new Map(); items.forEach(p => { [p.mk && 'M'+p.mk, p.gw && 'G'+p.gw, 'N'+p.name+'|'+p.spec].forEach(k => { if (k) m.set(k, m.has(k) ? null : p); }); }); return m; };
@@ -301,7 +304,7 @@
     const products = [], used = new Set();
     all.forEach(p => { let id = keyOf(p); if (keyCount.get(id) > 1) id += '|' + p.name + '|' + p.spec; let k = id, n = 2; while (used.has(k)) k = id + '#' + (n++); used.add(k); products.push({...p, id:k}); });
     const cats = [...new Set(products.map(p => p.cat))];
-    return { products, cats, priceHist, round: latest ? {sheet:latest.sheet, date:latest.date} : null, prevRound: prevRound ? {sheet:prevRound.sheet, date:prevRound.date} : null, rounds: weekly.length };
+    return { products, cats, priceHist, round: latest ? {sheet:latest.sheet, date:latest.date} : null, prevRound: prevRound ? {sheet:prevRound.sheet, date:prevRound.date} : null, rounds: weekly.length, dupSheets };
   }
 
   // ================= state =================
@@ -437,7 +440,10 @@
   }
 
   // ================= cart =================
+  let booting = true;   // ยังโหลดข้อมูลจาก IndexedDB ไม่เสร็จ: ไม่แสดงตะกร้า กันสินค้าขึ้นสีเทา/ยอด ฿0 ชั่วคราว
   function renderCart(){
+    if (booting){ $('#cartEmpty').textContent = 'กำลังโหลดตะกร้า...'; $('#cartEmpty').classList.remove('hidden'); $('#cartGrid').classList.add('hidden'); $('#sumBar').classList.add('hidden'); $('#sumBar').classList.remove('flex'); return; }
+    $('#cartEmpty').textContent = 'ตะกร้ายังว่าง ค้นหาสินค้าด้านบนเพื่อเริ่มสั่งซื้อ';
     // แยก "ประหยัด" (ซื้อร้านที่ถูกกว่า) กับ "จ่ายเพิ่ม" (สลับไปร้านที่แพงกว่า) ไม่ให้หักลบกันจนเหลือ 0
     // ราคาสองร้านต่างกันเกินครึ่ง (เช่น 99 กับ 7) น่าจะพิมพ์ผิด/คนละขนาดใน Excel: ไม่นับในยอดประหยัด/จ่ายเพิ่ม
     const c = cart(); let tot = {makro:0, ws:0, other:0}, saved = 0, extra = 0, extraN = 0, suspectN = 0, moved = false;
@@ -457,7 +463,7 @@
         if (other != null){ if (sus) suspectN++; else { const d = (other - unit) * it.qty; if (d > 0) saved += d; else if (d < 0){ extra -= d; extraN++; } } } }
       const sub = it.store === 'other'
         ? (unit != null ? `${isRange(p) ? '≈ ' : ''}${money(unit)}/${unitTxt(p)}${isRange(p) ? ` <span class="text-xs">(ช่วงราคา ${esc(p.refText)})</span>` : ''}` : 'ไม่มีราคาใน Excel') + (p.shop ? ` · ${esc(p.shop)}` : '')
-        : `${money(unit)}/${unitTxt(p)}` + (unit != null && other != null && unit > other   // อยู่ร้านที่แพงกว่า: บอกว่าแพงกว่าอีกร้านเท่าไร (คิดตามจำนวน)
+        : `${money(unit)}/${unitTxt(p)}` + (unit != null && other != null && unit > other && !sus  // อยู่ร้านที่แพงกว่า: บอกว่าแพงกว่าอีกร้านเท่าไร (คิดตามจำนวน)
           ? ` · <span class="text-amber-600 font-semibold">แพงกว่า ${shopLabel(alt)} ${money(r3((unit - other) * it.qty))}</span>` : '')
           + (sus ? ` <span class="ml-1 whitespace-nowrap rounded bg-amber-100 px-1.5 text-xs text-amber-800" title="Makro ${money(p.makroPrice)} กับ GoWholesale ${money(p.wholesalePrice)} ต่างกันเกินครึ่ง อาจพิมพ์ผิดหรือคนละขนาดใน Excel (ไม่นับในยอดประหยัด)">${ICO['⚠️']}ตรวจสอบราคา</span>` : '');
       html[it.store] += `<div class="p-3 text-sm space-y-2">
@@ -731,12 +737,13 @@
     const changed = S.file && (S.file.mod !== file.lastModified || S.file.size !== file.size);
     const oldRound = S.data && S.data.round && S.data.round.date;
     if (!data.round || data.round.date !== oldRound) openRounds = null;   // มีรอบใหม่ = กางรอบล่าสุดใหม่
-    S.data = data; S.file = {name:file.name, mod:file.lastModified, size:file.size, loaded:Date.now()};
+    S.data = data; booting = false; S.file = {name:file.name, mod:file.lastModified, size:file.size, loaded:Date.now()};
     saveData();
     const dropped = relinkCarts();
     save(); renderAll(); if (!$('#smartList').classList.contains('hidden')) renderSmart();
-    if (dropped.length) toast(`อัปเดตจาก Excel แล้ว ไม่พบในไฟล์ (เก็บไว้ในตะกร้าเป็นสีเทา): ${dropped.join(', ')}`);
-    else if (changed || manual) toast(`อัปเดตข้อมูลจาก Excel แล้ว (${data.products.length} รายการ)`);
+    const dup = data.dupSheets.length ? ` ⚠️ มีชีตวันที่ซ้ำ ข้ามชีต: ${data.dupSheets.join(', ')}` : '';
+    if (dropped.length) toast(`อัปเดตจาก Excel แล้ว ไม่พบในไฟล์ (เก็บไว้ในตะกร้าเป็นสีเทา): ${dropped.join(', ')}${dup}`);
+    else if (changed || manual || dup) toast(`อัปเดตข้อมูลจาก Excel แล้ว (${data.products.length} รายการ)${dup}`);
   }
   // fresh = เช็คครั้งแรกหลังเชื่อม/อนุญาตไฟล์: ไฟล์ที่เปลี่ยนไปตั้งแต่ครั้งก่อนให้อ่านทันที ไม่ต้องรอให้นิ่ง
   async function check(force, fresh){
@@ -998,6 +1005,7 @@
     if (S.file && S.file.name === 'ข้อมูลตัวอย่าง.xlsx'){   // ล้างข้อมูลตัวอย่างที่เคยเปิดดูไว้ในเครื่อง
       S.data = null; S.file = null; S.carts = {}; try { await idb('readwrite', s => s.delete('data')); } catch(e){}
     }
+    booting = false;
     relinkCarts(); save();
     renderAll();
     initFile();
