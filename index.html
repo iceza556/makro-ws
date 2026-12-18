@@ -37,6 +37,7 @@
     <div class="flex flex-wrap items-center gap-2 text-sm">
       <span id="fileStatus" class="rounded-full px-3 py-1 bg-slate-100 text-slate-600"></span>
       <button data-act="connect" id="connectBtn" class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">📂 เลือกไฟล์ Excel</button>
+      <button data-act="pick" id="pickBtn" class="hidden rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">📂 เลือกไฟล์ Excel</button>
       <button data-act="reload" id="reloadBtn" class="hidden rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">🔄 โหลดใหม่</button>
       <input id="fileInput" type="file" accept=".xlsx,.xlsm,.xls" class="hidden">
     </div>
@@ -154,22 +155,23 @@
   // ================= OneDrive (เว็บแอป): ดึงไฟล์ Excel จาก OneDrive เองทุกครั้งที่เปิด และเช็กทุก 1 นาที =================
   // ตั้งค่า 2 ช่องนี้ครั้งเดียว (ดูวิธีในไฟล์ วิธีตั้งค่า OneDrive.md)
   const OD = {
-    clientId: '',   // Application (client) ID จาก Microsoft Entra (Azure) App registration
-    fileLink: '',   // ลิงก์แชร์ไฟล์ Excel บน OneDrive (กด แชร์ > คัดลอกลิงก์)
-    tenant: 'organizations'   // ใช้ในบริษัท: ใส่ Directory (tenant) ID ของบริษัทแทนได้
+    clientId: '94f22076-1c9e-4535-bcd2-70d3ac99e23a',   // Application (client) ID ของแอป M/W ใน Microsoft Entra
+    fileLink: 'https://absolutian.sharepoint.com/:x:/s/3sOffice-DepartmentofFlame/cQpJ1iIjBFqmQJHM4qLNzrqHEgUCOSXKtRG8NDNTrdTb67G28Q',   // ลิงก์ไฟล์ Excel ใน Teams (เปิดได้เฉพาะคนที่ล็อกอินและมีสิทธิ์ในไฟล์)
+    tenant: 'b90fa294-8084-4d8c-852e-e80493693487'   // Directory (tenant) ID ของบริษัท
   };
   const OD_SCOPES = ['Files.Read.All'];
   let odApp = null, odAcct = null, odTag = null, odBusy = false;
-  // ลิงก์ไฟล์/ID ไม่ต้องใส่ในโค้ด (repo เป็นสาธารณะ): ส่งลิงก์เว็บแบบ #f=...&c=...&t=... ให้ทีมทาง Teams เปิดครั้งแรกแล้วแอปจำไว้ในเครื่อง
+  // ลิงก์ธรรมดาใช้ค่าข้างบน (ไม่มีราคาในโค้ด เปิดไฟล์ได้เฉพาะคนที่ล็อกอินและมีสิทธิ์) ลิงก์พิเศษ #f=..&c=..&t=.. ใช้แทนค่าข้างบนได้ #local = ไม่ใช้ล็อกอินในเครื่องนี้
   try {
-    if (location.hash === '#local'){ localStorage.removeItem('makroWs.od'); history.replaceState(null, '', location.pathname + location.search); }   // เลิกใช้ล็อกอิน Microsoft ในเครื่องนี้ กลับไปเลือกไฟล์ Excel เอง
+    if (location.hash === '#local'){ localStorage.setItem('makroWs.od', '{"off":1}'); history.replaceState(null, '', location.pathname + location.search); }   // เลิกใช้ล็อกอิน Microsoft ในเครื่องนี้ กลับไปเลือกไฟล์ Excel เอง
     const h = new URLSearchParams(location.hash.slice(1)), saved = JSON.parse(localStorage.getItem('makroWs.od') || '{}');
     if (h.get('f') || h.get('c') || h.get('t')){
-      ['f','c','t'].forEach(k => { saved[k] = h.get(k) || '';  });   // ลิงก์ใหม่แทนที่ของเก่าทั้งหมด ไม่ให้ ID เก่าค้าง
+      ['f','c','t'].forEach(k => { saved[k] = h.get(k) || '';  }); delete saved.off;   // ลิงก์ใหม่แทนที่ของเก่าทั้งหมด ไม่ให้ ID เก่าค้าง
       localStorage.setItem('makroWs.od', JSON.stringify(saved));
       history.replaceState(null, '', location.pathname + location.search);   // ไม่ให้ลิงก์ไฟล์ค้างอยู่ในแถบที่อยู่
     }
-    OD.fileLink = OD.fileLink || saved.f || ''; OD.clientId = OD.clientId || saved.c || ''; if (saved.t) OD.tenant = saved.t;
+    OD.fileLink = saved.f || OD.fileLink; OD.clientId = saved.c || OD.clientId; if (saved.t) OD.tenant = saved.t;   // ลิงก์พิเศษ (ถ้าเคยเปิด) ใช้แทนค่าในโค้ด
+    if (saved.off) OD.clientId = '';   // เครื่องนี้เปิด #local ไว้: ไม่ใช้ล็อกอิน ใช้ปุ่มเลือกไฟล์อย่างเดียว
   } catch(e){}
   window.addEventListener('hashchange', () => { if (/^#(local|.*[fct]=)/.test(location.hash)) location.reload(); });   // วางลิงก์พิเศษ/#local ในแท็บที่เปิดเว็บอยู่แล้ว เบราว์เซอร์ไม่โหลดหน้าใหม่ จึงสั่งโหลดเอง
   const OD_ENABLED = true;   // เปิดระบบล็อกอิน Microsoft (ใช้เฉพาะเครื่องที่เปิดลิงก์พิเศษ #f=..&c=..&t=..; ลิงก์ธรรมดาใช้ปุ่มเลือกไฟล์) ปิดได้โดยเปลี่ยนเป็น false
@@ -435,7 +437,9 @@
     needPerm = !!perm;
     const el = $('#fileStatus'), cls = {ok:'bg-emerald-50 text-emerald-700', warn:'bg-amber-50 text-amber-700', err:'bg-red-50 text-red-700', idle:'bg-slate-100 text-slate-600'}[kind];
     el.className = 'rounded-full px-3 py-1 ' + cls; setIco(el, msg);
-    setIco($('#connectBtn'), odOn() ? (odAcct ? '🔄 โหลดจาก OneDrive' : '👤 เข้าสู่ระบบ Microsoft') : needPerm && fileHandle ? '✅ อนุญาตให้อ่านไฟล์ Excel' : (fileHandle || S.file ? '📂 เปลี่ยนไฟล์ Excel' : '📂 เลือกไฟล์ Excel'));
+    const fileLbl = needPerm && fileHandle ? '✅ อนุญาตให้อ่านไฟล์ Excel' : (fileHandle || S.file ? '📂 เปลี่ยนไฟล์ Excel' : '📂 เลือกไฟล์ Excel');
+    setIco($('#connectBtn'), odOn() ? (odAcct ? '🔄 โหลดจาก OneDrive' : '👤 เข้าสู่ระบบ Microsoft') : fileLbl);
+    setIco($('#pickBtn'), fileLbl); $('#pickBtn').classList.toggle('hidden', !(odOn() && !odAcct));   // ยังไม่ได้ล็อกอิน (เช่น IT ยังไม่อนุมัติ) เลือกไฟล์ Excel เองได้
     $('#reloadBtn').classList.toggle('hidden', !((fileHandle || projPath) && kind === 'ok'));
   }
 
@@ -774,8 +778,8 @@
   }
   function startPoll(){ stopPoll(); pollTimer = setInterval(() => { if (!document.hidden) check(false); }, POLL_MS); }
   function stopPoll(){ if (pollTimer) clearInterval(pollTimer); pollTimer = null; }
-  async function connect(){
-    if (odOn() && odApp){ if (odAcct) odLoad(true); else { const go = () => odApp.loginRedirect({scopes: OD_SCOPES, prompt: 'select_account'});
+  async function connect(noOd){
+    if (!noOd && odOn() && odApp){ if (odAcct) odLoad(true); else { const go = () => odApp.loginRedirect({scopes: OD_SCOPES, prompt: 'select_account'});
       go().catch(e => {   // ล็อกอินรอบก่อนค้าง (ปิดหน้า Microsoft กลางทาง) ล้างสถานะค้างแล้วลองใหม่
         if (e && e.errorCode === 'interaction_in_progress'){ [sessionStorage, localStorage].forEach(st => Object.keys(st).filter(k => /interaction\.status/.test(k)).forEach(k => st.removeItem(k))); return go(); }
         throw e; }).catch(e => setStatus('err', '⚠️ ' + e.message)); }
@@ -881,8 +885,9 @@
       await odApp.initialize();
       const res = await odApp.handleRedirectPromise();
       odAcct = (res && res.account) || odApp.getAllAccounts()[0] || null;
-    } catch(e){ setStatus('err', '⚠️ เข้าสู่ระบบ Microsoft ไม่สำเร็จ: ' + (e && e.message || e)); return true; }
-    if (!odAcct){ setStatus(S.data ? 'warn' : 'idle', S.data ? 'แสดงข้อมูลที่โหลดไว้ล่าสุด กดเข้าสู่ระบบเพื่อดึงราคาจาก OneDrive' : 'กดเข้าสู่ระบบ Microsoft เพื่อดึงราคาจาก OneDrive'); return true; }
+    } catch(e){ toast('⚠️ เข้าสู่ระบบ Microsoft ไม่สำเร็จ: ' + (e && e.message || e)); return false; }   // ล็อกอินไม่ได้ ใช้ไฟล์ที่เลือกเองต่อ
+    if (!odAcct){ if (canPick && await loadHandle()) return false;   // เคยเลือกไฟล์ Excel เองไว้ (ตอนยังล็อกอินไม่ได้) อ่านไฟล์นั้นต่อ
+      setStatus(S.data ? 'warn' : 'idle', S.data ? 'แสดงข้อมูลที่โหลดไว้ล่าสุด กดเข้าสู่ระบบเพื่อดึงราคาจาก OneDrive' : 'กดเข้าสู่ระบบ Microsoft เพื่อดึงราคาจาก OneDrive'); return true; }
     await odLoad(false);
     setInterval(() => { if (!document.hidden) odLoad(false); }, 60000);
     window.addEventListener('focus', () => odLoad(false));
@@ -956,6 +961,7 @@
     const id = b.dataset.id, a = b.dataset.act, it = id && cart().find(i => !i.missing && i.id === id);   // ปุ่มของรายการปกติ ไม่แตะรายการสีเทาที่รหัสซ้ำกัน
     switch(a){
       case 'connect': connect(); break;
+      case 'pick': connect(true); break;
       case 'reload': projPath ? projLoad(true) : check(true); break;
       case 'order': addToCart(id); break;
       case 'inc': if (it){ it.qty = r3(it.qty + 1); save(); renderCart(); } break;
