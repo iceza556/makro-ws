@@ -150,7 +150,7 @@
 (function(){
   // ข้อมูลสินค้า/ราคา อ่านจากไฟล์ Excel เท่านั้น (อ่านอย่างเดียว ไม่เขียนกลับ)
   // localStorage เก็บแค่ ตะกร้า ประวัติการสั่งซื้อ และสำเนาข้อมูล Excel ล่าสุดไว้แสดงตอนเปิดหน้า
-  const LS = 'makroWs.v3'; const POLL_MS = 5000;
+  const LS = 'makroWs.v3'; const POLL_MS = 1000;
   // ================= OneDrive (เว็บแอป): ดึงไฟล์ Excel จาก OneDrive เองทุกครั้งที่เปิด และเช็กทุก 1 นาที =================
   // ตั้งค่า 2 ช่องนี้ครั้งเดียว (ดูวิธีในไฟล์ วิธีตั้งค่า OneDrive.md)
   const OD = {
@@ -707,7 +707,7 @@
   let fileHandle = null, busy = false, forceQueued = false, pollTimer = null;
   const canPick = !!window.showOpenFilePicker && (() => { try { return window.top === window.self; } catch(e){ return false; } })();   // เปิดในกรอบ (เช่นหน้า Artifact) เบราว์เซอร์ไม่ให้ใช้หน้าต่างเลือกไฟล์แบบเชื่อมค้าง ใช้เลือกไฟล์ธรรมดาแทน
   let pendingSig = null, pendingAt = 0, failedSig = null;   // กันอ่านซ้ำระหว่าง Excel/OneDrive กำลังบันทึก และกันอ่านไฟล์เสียวนซ้ำ
-  const STABLE_MS = 4000;
+  const STABLE_MS = 1500;
   const sigOf = f => f.lastModified + ':' + f.size;
   const idb = (mode, fn) => new Promise((res, rej) => {
     let rq; try { rq = indexedDB.open('makroWs.files', 1); } catch(e){ return rej(e); }
