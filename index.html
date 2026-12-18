@@ -32,12 +32,12 @@
         </select>
       </div>
     </div>
-    <p class="text-sm text-slate-600">ราคาอัปเดตล่าสุด: <b id="lastUpdate"></b> <span class="text-slate-400">(<span id="roundTxt"></span>)</span> <button data-act="goHist" class="ml-1 whitespace-nowrap text-blue-600 hover:underline">ดูประวัติราคา<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-0.15em;margin-left:.2em"><path d="m6 9 6 6 6-6"/></svg></button></p>
+    <p class="text-sm text-slate-600"><b id="lastUpdate"></b> <span id="roundTxt" class="text-slate-400"></span> <button data-act="goHist" class="ml-1 whitespace-nowrap text-blue-600 hover:underline">ดูประวัติราคา<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-0.15em;margin-left:.2em"><path d="m6 9 6 6 6-6"/></svg></button></p>
     <div class="flex flex-wrap items-center gap-2 text-sm">
       <span id="fileStatus" class="rounded-full px-3 py-1 bg-slate-100 text-slate-600"></span>
       <button data-act="connect" id="connectBtn" class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">📂 เลือกไฟล์ Excel</button>
       <button data-act="pick" id="pickBtn" class="hidden rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">📂 เลือกไฟล์ Excel</button>
-      <button data-act="reload" id="reloadBtn" class="hidden rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">🔄 โหลดใหม่</button>
+      <button data-act="reload" id="reloadBtn" class="hidden rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-0.125em;margin-right:.35em"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>โหลดใหม่</button>
       <input id="fileInput" type="file" accept=".xlsx,.xlsm,.xls" class="hidden">
     </div>
   </header>
@@ -45,7 +45,7 @@
   <!-- Search -->
   <section class="bg-white rounded-xl border border-slate-200 p-4 relative">
     <label class="block text-sm font-medium mb-1">ค้นหาสินค้า</label>
-    <input id="smart" autocomplete="off" placeholder="พิมพ์ชื่อหรือรหัสสินค้า แล้วกด Enter เพื่อเพิ่มลงตะกร้า (เลือกร้านที่ถูกกว่าให้เอง)"
+    <input id="smart" autocomplete="off" placeholder="ค้นหาชื่อหรือรหัสสินค้า" title="พิมพ์ชื่อหรือรหัสสินค้า แล้วกด Enter เพื่อเพิ่มลงตะกร้า (เลือกร้านที่ถูกกว่าให้เอง)"
       class="w-full text-base border-2 border-slate-300 focus:border-slate-800 outline-none rounded-xl px-3 py-2">
     <div id="smartList" class="hidden absolute left-4 right-4 z-30 mt-1 bg-white border border-slate-300 rounded-xl shadow-lg max-h-80 overflow-auto"></div>
   </section>
@@ -67,14 +67,14 @@
         <div id="cartOther" class="divide-y"></div>
       </div>
     </div>
-    <div id="sumBar" class="bg-slate-800 text-white rounded-xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+    <div id="sumBar" class="bg-slate-800 text-white rounded-xl p-3 sm:p-4 max-md:sticky max-md:bottom-2 max-md:z-30 max-md:shadow-lg flex flex-wrap items-center justify-between gap-3">
       <div class="flex gap-4 sm:gap-6">
         <div><div class="text-xs text-slate-300">ยอดรวมทั้งหมด</div><div id="grand" class="text-xl sm:text-2xl font-bold"></div></div>
         <div><div class="text-xs text-slate-300">ประหยัดไปได้</div><div id="saved" class="text-xl sm:text-2xl font-bold text-emerald-300"></div>
           <div id="extraTxt" class="hidden text-xs text-amber-300"></div><div id="suspectTxt" class="hidden text-xs text-slate-300"></div></div>
       </div>
       <div class="flex gap-2">
-        <button data-act="copyLine" class="bg-emerald-500 hover:bg-emerald-600 rounded-lg px-3 py-2 text-sm sm:px-4 sm:text-base font-medium">📋 คัดลอก</button>
+        <button data-act="copyLine" class="bg-emerald-500 hover:bg-emerald-600 rounded-lg px-3 py-2 text-sm sm:px-4 sm:text-base font-medium"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-0.125em;margin-right:.35em"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>คัดลอก</button>
         <button data-act="clearCart" class="bg-slate-600 hover:bg-slate-500 rounded-lg px-3 py-2 text-sm sm:px-4 sm:text-base">ล้างตะกร้า</button>
       </div>
     </div>
@@ -135,14 +135,14 @@
 
   <section id="histSec" class="scroll-mt-4 bg-white rounded-xl border border-slate-200 p-4 space-y-3">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <button data-act="toggleHist" class="font-bold text-lg text-left">ประวัติราคา (จาก Excel) <span id="histCount" class="text-sm font-normal text-slate-500"></span> <span id="histArrow" class="text-slate-400">▸</span></button>
+      <button data-act="toggleHist" class="font-bold text-lg text-left">ประวัติราคา (จาก Excel) <span id="histCount" class="text-sm font-normal text-slate-500"></span> <span id="histArrow" class="inline-block text-slate-400 transition-transform"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-0.125em"><path d="m9 6 6 6-6 6"/></svg></span></button>
     </div>
     <div id="histBody" class="space-y-2"></div>
   </section>
 </div>
 
 <!-- ปุ่มลอยขึ้นบนสุด: แสดงเฉพาะตอนเลื่อนลงมาแล้ว -->
-<button data-act="toTop" id="toTop" title="ขึ้นบนสุด" aria-label="ขึ้นบนสุด" class="pointer-events-none fixed bottom-5 right-4 z-40 flex h-11 w-11 items-center justify-center rounded-full bg-slate-800/80 text-xl text-white opacity-0 shadow-lg transition-opacity hover:bg-slate-900"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
+<button data-act="toTop" id="toTop" title="ขึ้นบนสุด" aria-label="ขึ้นบนสุด" class="pointer-events-none fixed bottom-5 max-md:bottom-40 right-4 z-40 flex h-11 w-11 items-center justify-center rounded-full bg-slate-800/80 text-xl text-white opacity-0 shadow-lg transition-opacity hover:bg-slate-900"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
 <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2 rounded-lg z-50 text-sm"></div>
 <div id="undoBar" class="hidden fixed bottom-16 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2 rounded-lg z-50 text-sm whitespace-nowrap"></div>
 
@@ -416,8 +416,8 @@
     $('#today').textContent = new Date().toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
     $('#branch').value = S.branch;
     const d = D();
-    $('#lastUpdate').textContent = d.round ? roundLabel() + ` (ชีต "${d.round.sheet}")` : 'ยังไม่ได้โหลดไฟล์ Excel';
-    $('#roundTxt').textContent = S.file ? `ไฟล์ ${S.file.name} แก้ไขล่าสุด ${fmtDT(S.file.mod)}` : (odOn() ? 'เข้าสู่ระบบ Microsoft เพื่อเริ่ม' : 'เลือกไฟล์ Excel เพื่อเริ่ม');
+    $('#lastUpdate').textContent = d.round ? 'ราคารอบ ' + new Date(d.round.date).toLocaleDateString('th-TH', {day:'numeric', month:'short', year:'numeric'}) : 'ยังไม่ได้โหลดไฟล์ Excel';
+    $('#roundTxt').textContent = S.file ? '· ไฟล์แก้ไขล่าสุด ' + new Date(S.file.mod).toLocaleString('th-TH', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) : (odOn() ? '(เข้าสู่ระบบ Microsoft เพื่อเริ่ม)' : '(เลือกไฟล์ Excel เพื่อเริ่ม)');   // ชื่อไฟล์อยู่ในป้ายสถานะแล้ว ไม่แสดงซ้ำ
   }
   let needPerm = false;   // true เฉพาะตอนเบราว์เซอร์ต้องขออนุญาตอ่านไฟล์อีกครั้ง
   // ไอคอนขาวดำ (เส้น สีตามตัวอักษร) แทนอิโมจิ 👤 ⚠️ ✅ 🔄 ⇄ ในแถบสถานะ ปุ่ม ป้าย และข้อความเด้ง
@@ -627,7 +627,7 @@
   function renderHistory(){
     const body = $('#histBody'), ph = D().priceHist || [];
     body.classList.toggle('hidden', !histOpen);
-    $('#histCount').textContent = `(เปลี่ยนราคา ${ph.length} ครั้ง)`; $('#histArrow').textContent = histOpen ? '▾' : '▸';
+    $('#histCount').textContent = `(เปลี่ยนราคา ${ph.length} ครั้ง)`; $('#histArrow').classList.toggle('rotate-90', histOpen);
     {
       // แต่ละรอบราคาเป็นแถบพับ/กางได้ (รอบล่าสุดกางไว้) ในแต่ละรอบแยกกล่องตามร้าน
       const ordered = ph.map((r, i) => [r, i]).sort((a, b) => new Date(b[0].t) - new Date(a[0].t) || a[1] - b[1]).map(x => x[0]);
@@ -655,7 +655,7 @@
             <span>ขึ้น ${num(c.up, 'text-red-600')} · ลง ${num(c.down, 'text-emerald-600')}</span></span>`; };
         return `<details data-round="${esc(rd.key)}" class="group rounded-xl border border-slate-200" ${open ? 'open' : ''}>
           <summary class="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2.5 hover:bg-slate-50">
-            <span class="flex items-baseline gap-2"><span class="inline-block text-slate-400 transition-transform group-open:rotate-90">▸</span><span class="font-semibold">${fmtRange(rd.from, rd.t)}</span><span class="text-sm text-slate-500">${R.length} รายการ</span></span>
+            <span class="flex items-baseline gap-2"><span class="inline-block self-center text-slate-400 transition-transform group-open:rotate-90"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="m9 6 6 6-6 6"/></svg></span><span class="font-semibold">${fmtRange(rd.from, rd.t)}</span><span class="text-sm text-slate-500">${R.length} รายการ</span></span>
             <span class="flex flex-wrap gap-2 text-sm">${stores.map(mini).join('')}</span>
           </summary>
           <div class="grid gap-3 p-3 pt-1 lg:grid-cols-2 items-start">${stores.map(s => box(s, R.filter(r => r.store === s[0]))).join('')}</div>
