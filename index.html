@@ -67,15 +67,15 @@
         <div id="cartOther" class="divide-y"></div>
       </div>
     </div>
-    <div id="sumBar" class="bg-slate-800 text-white rounded-xl p-3 sm:p-4 max-md:fixed max-md:inset-x-2 max-md:bottom-2 max-md:z-30 max-md:shadow-lg flex flex-wrap items-center justify-between gap-3">
-      <div class="flex gap-4 sm:gap-6">
-        <div><div class="text-xs text-slate-300">ยอดรวมทั้งหมด</div><div id="grand" class="text-xl sm:text-2xl font-bold"></div></div>
-        <div><div class="text-xs text-slate-300">ประหยัดไปได้</div><div id="saved" class="text-xl sm:text-2xl font-bold text-emerald-300"></div>
+    <div id="sumBar" class="bg-slate-800 text-white rounded-xl px-3 py-2.5 sm:p-4 max-md:fixed max-md:inset-x-2 max-md:bottom-2 max-md:z-30 max-md:shadow-lg flex md:flex-wrap items-center justify-between gap-3">
+      <div class="flex min-w-0 gap-3 sm:gap-6">
+        <div class="shrink-0"><div class="text-xs text-slate-300">ยอดรวม<span class="max-sm:hidden">ทั้งหมด</span></div><div id="grand" class="text-lg sm:text-2xl font-bold"></div></div>
+        <div class="min-w-0"><div class="text-xs text-slate-300">ประหยัด<span class="max-sm:hidden">ไปได้</span></div><div id="saved" class="text-lg sm:text-2xl font-bold text-emerald-300"></div>
           <div id="extraTxt" class="hidden text-xs text-amber-300"></div><div id="suspectTxt" class="hidden text-xs text-slate-300"></div></div>
       </div>
-      <div class="flex gap-2">
+      <div class="flex shrink-0 gap-2">
         <button data-act="copyLine" class="bg-emerald-500 hover:bg-emerald-600 rounded-lg px-3 py-2 text-sm sm:px-4 sm:text-base font-medium"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-0.125em;margin-right:.35em"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>คัดลอก</button>
-        <button data-act="clearCart" class="bg-slate-600 hover:bg-slate-500 rounded-lg px-3 py-2 text-sm sm:px-4 sm:text-base">ล้างตะกร้า</button>
+        <button data-act="clearCart" class="bg-slate-600 hover:bg-slate-500 rounded-lg px-3 py-2 text-sm sm:px-4 sm:text-base">ล้าง<span class="max-sm:hidden">ตะกร้า</span></button>
       </div>
     </div>
   </section>
@@ -486,7 +486,7 @@
     $('#cartEmpty').classList.toggle('hidden', has); $('#cartGrid').classList.toggle('hidden', !has);
     $('#sumBar').classList.toggle('hidden', !has); $('#sumBar').classList.toggle('flex', has);
     // มือถือ: แถบยอดรวมติดด้านล่างจอตลอด เว้นที่ท้ายหน้าไม่ให้บังรายการสุดท้าย และยกปุ่มขึ้นบนสุดไว้เหนือแถบ
-    document.body.classList.toggle('max-md:pb-40', has); $('#toTop').classList.toggle('max-md:bottom-40', has);
+    document.body.classList.toggle('max-md:pb-32', has); $('#toTop').classList.toggle('max-md:bottom-32', has);
     $('#sideM').classList.toggle('max-md:hidden', !html.makro); $('#sideW').classList.toggle('max-md:hidden', !html.ws);
     $('#sideO').classList.toggle('hidden', !html.other);
     $('#totMakro').textContent = money(tot.makro); $('#totWs').textContent = money(tot.ws);
