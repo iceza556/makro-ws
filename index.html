@@ -408,7 +408,7 @@
   let undoData = null;
   // แถบเลิกทำแยกจาก toast ปกติ (คนละ element คนละ timer) จึงไม่ถูกข้อความอื่นทับ
   function hideUndo(){ clearTimeout(hideUndo.t); $('#undoBar').classList.add('hidden'); undoData = null; }
-  function undoToast(br, items, msg){ const t=$('#undoBar'); undoData = {br, items}; t.innerHTML = (msg ? '' : ICO['✅']) + esc(msg || 'คัดลอกแล้ว') + ' <button data-act="undoClear" class="ml-3 font-semibold text-emerald-300 underline">ยกเลิก</button>'; t.classList.remove('hidden'); clearTimeout(hideUndo.t); hideUndo.t=setTimeout(hideUndo, 5000); }
+  function undoToast(br, items, msg){ const t=$('#undoBar'); undoData = {br, items}; t.innerHTML = esc(msg || 'คัดลอกแล้ว') + ' <button data-act="undoClear" class="ml-3 font-semibold text-emerald-300 underline">ยกเลิก</button>'; t.classList.remove('hidden'); clearTimeout(hideUndo.t); hideUndo.t=setTimeout(hideUndo, 5000); }
   function toast(m){ const t=$('#toast'); setIco(t, m); t.classList.remove('hidden'); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.add('hidden'),2200); }
 
   // ================= header =================
