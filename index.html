@@ -35,6 +35,7 @@
     <p class="text-sm text-slate-600"><b id="lastUpdate"></b> <span id="roundTxt" class="text-slate-400"></span> <button data-act="goHist" class="ml-1 whitespace-nowrap text-blue-600 hover:underline">ดูประวัติราคา<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-0.15em;margin-left:.2em"><path d="m6 9 6 6 6-6"/></svg></button></p>
     <div class="flex flex-wrap items-center gap-2 text-sm">
       <span id="fileStatus" class="rounded-full px-3 py-1 bg-slate-100 text-slate-600"></span>
+      <span id="odCustom" class="hidden rounded-full px-3 py-1 bg-amber-50 text-amber-700"></span>
       <button data-act="connect" id="connectBtn" class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">📂 เลือกไฟล์ Excel</button>
       <button data-act="pick" id="pickBtn" class="hidden rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">📂 เลือกไฟล์ Excel</button>
       <button data-act="reload" id="reloadBtn" class="hidden rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-0.125em;margin-right:.35em"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>โหลดใหม่</button>
@@ -160,20 +161,32 @@
   };
   const OD_SCOPES = ['Files.Read.All'];
   let odApp = null, odAcct = null, odTag = null, odBusy = false;
-  // ลิงก์ธรรมดาใช้ค่าข้างบน (ไม่มีราคาในโค้ด เปิดไฟล์ได้เฉพาะคนที่ล็อกอินและมีสิทธิ์) ลิงก์พิเศษ #f=..&c=..&t=.. ใช้แทนค่าข้างบนได้ #local = ไม่ใช้ล็อกอินในเครื่องนี้
+  // ลิงก์ธรรมดาใช้ค่าข้างบน (ไม่มีราคาในโค้ด เปิดไฟล์ได้เฉพาะคนที่ล็อกอินและมีสิทธิ์)
+  // ลิงก์พิเศษ #f=<ลิงก์ไฟล์> เปลี่ยนได้แค่ไฟล์ Excel และต้องเป็นไฟล์ใน SharePoint/OneDrive ของบริษัท; #f= (ว่าง) = กลับไปใช้ไฟล์หลัก; #local = ไม่ใช้ล็อกอินในเครื่องนี้
+  // client ID / tenant ล็อกไว้ตามค่าในโค้ดเสมอ ไม่ให้ลิงก์ที่ส่งต่อกันมาพาไปล็อกอินกับแอป/องค์กรอื่น
+  let odCustom = false, odLinkBad = false;   // odCustom = เครื่องนี้ใช้ไฟล์จากลิงก์พิเศษ (แสดงป้ายเตือนบนหน้า), odLinkBad = เพิ่งเปิดลิงก์ไฟล์ที่ไม่ใช่ของบริษัท
+  const odLinkOk = u => { try { let x = new URL(String(u).trim()); const q = x.searchParams.get('objectUrl'); if (q) x = new URL(q);   // ลิงก์ Teams: ดูที่อยู่ไฟล์ SharePoint ข้างใน
+    return x.protocol === 'https:' && /^absolutian(-my)?\.sharepoint\.com$/i.test(x.hostname); } catch(e){ return false; } };
   try {
     if (location.hash === '#local'){ localStorage.setItem('makroWs.od', '{"off":1}'); history.replaceState(null, '', location.pathname + location.search); }   // เลิกใช้ล็อกอิน Microsoft ในเครื่องนี้ กลับไปเลือกไฟล์ Excel เอง
     const h = new URLSearchParams(location.hash.slice(1)), saved = JSON.parse(localStorage.getItem('makroWs.od') || '{}');
-    if (h.get('f') || h.get('c') || h.get('t')){
-      ['f','c','t'].forEach(k => { saved[k] = h.get(k) || '';  }); delete saved.off;   // ลิงก์ใหม่แทนที่ของเก่าทั้งหมด ไม่ให้ ID เก่าค้าง
-      localStorage.setItem('makroWs.od', JSON.stringify(saved));
+    let dirty = false;
+    if (h.has('f') || h.has('c') || h.has('t')){
+      const f = (h.get('f') || '').trim();
+      if (!f){ delete saved.f; delete saved.off; }                       // #f= ว่าง (หรือลิงก์แบบเก่าที่มีแต่ c/t) = กลับไปใช้ไฟล์หลัก
+      else if (odLinkOk(f)){ saved.f = f; delete saved.off; }
+      else odLinkBad = true;                                             // ไม่ใช่ไฟล์ของบริษัท: ไม่ใช้ ไม่บันทึก
+      dirty = true;
       history.replaceState(null, '', location.pathname + location.search);   // ไม่ให้ลิงก์ไฟล์ค้างอยู่ในแถบที่อยู่
     }
-    OD.fileLink = saved.f || OD.fileLink; OD.clientId = saved.c || OD.clientId; if (saved.t) OD.tenant = saved.t;   // ลิงก์พิเศษ (ถ้าเคยเปิด) ใช้แทนค่าในโค้ด
+    if ('c' in saved || 't' in saved){ delete saved.c; delete saved.t; dirty = true; }   // เครื่องที่เคยเปิดลิงก์แบบเก่า: ล้าง client ID / tenant ที่ค้างไว้
+    if (saved.f && !odLinkOk(saved.f)){ delete saved.f; dirty = true; }               // ไฟล์ที่เคยบันทึกไว้ไม่ใช่ของบริษัท: เลิกใช้
+    if (dirty) localStorage.setItem('makroWs.od', JSON.stringify(saved));
+    if (saved.f && saved.f !== OD.fileLink){ OD.fileLink = saved.f; odCustom = true; }   // ลิงก์พิเศษ (ถ้าเคยเปิด) ใช้แทนไฟล์หลัก
     if (saved.off) OD.clientId = '';   // เครื่องนี้เปิด #local ไว้: ไม่ใช้ล็อกอิน ใช้ปุ่มเลือกไฟล์อย่างเดียว
   } catch(e){}
   window.addEventListener('hashchange', () => { if (/^#(local|.*[fct]=)/.test(location.hash)) location.reload(); });   // วางลิงก์พิเศษ/#local ในแท็บที่เปิดเว็บอยู่แล้ว เบราว์เซอร์ไม่โหลดหน้าใหม่ จึงสั่งโหลดเอง
-  const OD_ENABLED = true;   // เปิดระบบล็อกอิน Microsoft (ใช้เฉพาะเครื่องที่เปิดลิงก์พิเศษ #f=..&c=..&t=..; ลิงก์ธรรมดาใช้ปุ่มเลือกไฟล์) ปิดได้โดยเปลี่ยนเป็น false
+  const OD_ENABLED = true;   // เปิดระบบล็อกอิน Microsoft สำหรับทุกเครื่อง (ยกเว้นเครื่องที่เปิด #local ไว้) ปิดได้โดยเปลี่ยนเป็น false แล้วทุกเครื่องจะใช้ปุ่มเลือกไฟล์ Excel
   const odOn = () => !!(OD_ENABLED && OD.clientId && OD.fileLink && window.msal);
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -418,6 +431,10 @@
     const d = D();
     $('#lastUpdate').textContent = d.round ? 'ราคารอบ ' + new Date(d.round.date).toLocaleDateString('th-TH', {day:'numeric', month:'short', year:'numeric'}) : 'ยังไม่ได้โหลดไฟล์ Excel';
     $('#roundTxt').textContent = S.file ? '· ไฟล์แก้ไขล่าสุด ' + new Date(S.file.mod).toLocaleString('th-TH', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) : (odOn() ? '(เข้าสู่ระบบ Microsoft เพื่อเริ่ม)' : '(เลือกไฟล์ Excel เพื่อเริ่ม)');   // ชื่อไฟล์อยู่ในป้ายสถานะแล้ว ไม่แสดงซ้ำ
+    // เครื่องนี้ใช้ไฟล์จากลิงก์พิเศษ ไม่ใช่ไฟล์หลัก: บอกให้เห็นชัด ๆ พร้อมปุ่มกลับไปใช้ไฟล์หลัก
+    const oc = $('#odCustom'), showOc = odCustom && odOn();
+    oc.classList.toggle('hidden', !showOc);
+    if (showOc){ oc.title = OD.fileLink; oc.innerHTML = ICO['⚠️'] + 'ใช้ไฟล์ Excel จากลิงก์พิเศษ ไม่ใช่ไฟล์หลัก <button data-act="odReset" class="ml-2 font-semibold underline">กลับไปใช้ไฟล์หลัก</button>'; }
   }
   let needPerm = false;   // true เฉพาะตอนเบราว์เซอร์ต้องขออนุญาตอ่านไฟล์อีกครั้ง
   // ไอคอนขาวดำ (เส้น สีตามตัวอักษร) แทนอิโมจิ 👤 ⚠️ ✅ 🔄 ⇄ ในแถบสถานะ ปุ่ม ป้าย และข้อความเด้ง
@@ -943,6 +960,7 @@
       case 'toggleHist': histOpen = !histOpen; renderHistory(); break;
       case 'goHist': histOpen = true; renderHistory(); $('#histSec').scrollIntoView({behavior:'smooth'}); break;
       case 'toTop': window.scrollTo({top:0, behavior:'smooth'}); break;
+      case 'odReset': try { const s = JSON.parse(localStorage.getItem('makroWs.od') || '{}'); delete s.f; localStorage.setItem('makroWs.od', JSON.stringify(s)); } catch(e){} location.reload(); break;   // ลบลิงก์พิเศษ แล้วโหลดหน้าใหม่ด้วยไฟล์หลัก
       case 'copyLine': { const t = lineText(); if (t){ const br = S.branch;   // จำสาขาตอนกด เผื่อเปลี่ยนสาขาระหว่างคัดลอก
         copy(t, () => { const all = S.carts[br] || [], sent = all.filter(live); S.carts[br] = all.filter(i => !live(i)); save(); renderCart(); undoToast(br, sent); }); }   // ล้างเฉพาะที่ส่งไป รายการสีเทาเก็บไว้
         else toast('ตะกร้ายังว่างอยู่'); break; }
@@ -970,6 +988,7 @@
 
   window.__wm = { parseWorkbook, applyFile };
   renderAll();
+  if (odLinkBad) toast('⚠️ ลิงก์ที่เปิดมาไม่ใช่ไฟล์ใน SharePoint ของบริษัท จึงไม่ได้ใช้ ยังใช้ไฟล์เดิมอยู่');
   (async () => {
     let d = null; try { d = await idb('readonly', s => s.get('data')); } catch(e){}
     if (!S.data) S.data = d || null;                                    // ถ้าระหว่างรอ ผู้ใช้เลือกไฟล์ไปแล้ว ไม่เอาข้อมูลเก่าทับ
