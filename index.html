@@ -804,15 +804,21 @@
   // ================= OneDrive =================
   const odLink = u => { u = u.trim(); try { const q = new URL(u).searchParams.get('objectUrl'); if (q) return q; } catch(e){} return u; };   // ลิงก์จาก Teams (teams.microsoft.com/l/file/...) ใช้ที่อยู่ไฟล์ SharePoint ข้างใน
   const odShareId = u => 'u!' + btoa(unescape(encodeURIComponent(u.trim()))).replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-');
-  async function odToken(){
-    const req = {scopes: OD_SCOPES, account: odAcct};
+  async function odToken(refresh){
+    const req = {scopes: OD_SCOPES, account: odAcct, forceRefresh: !!refresh};
     try { return (await odApp.acquireTokenSilent(req)).accessToken; }
-    catch(e){ await odApp.acquireTokenRedirect(req); return null; }   // หมดอายุ = พาไปล็อกอินใหม่
+    catch(e){
+      // พาไปล็อกอินใหม่เฉพาะเมื่อ Microsoft บอกว่าต้องล็อกอินจริง ๆ (เน็ตหลุด/timeout = แจ้ง error แล้วลองใหม่รอบหน้า ไม่พาออกจากหน้า)
+      if (e instanceof msal.InteractionRequiredAuthError){ await odApp.acquireTokenRedirect(req); return null; }
+      throw e;
+    }
   }
   async function odGet(path, raw){
-    const t = await odToken(); if (!t) return null;
-    const r = await fetch('https://graph.microsoft.com/v1.0' + path, {headers: {Authorization: 'Bearer ' + t}});
-    if (!r.ok) throw new Error('OneDrive ตอบกลับ ' + r.status + (r.status === 404 ? ' (ไม่พบไฟล์ ตรวจลิงก์อีกครั้ง)' : r.status === 403 || r.status === 401 ? ' (บัญชีนี้ไม่มีสิทธิ์เปิดไฟล์)' : ''));
+    const go = t => fetch('https://graph.microsoft.com/v1.0' + path, {headers: {Authorization: 'Bearer ' + t}});
+    let t = await odToken(); if (!t) return null;
+    let r = await go(t);
+    if (r.status === 401){ t = await odToken(true); if (!t) return null; r = await go(t); }   // token หมดอายุ: ขอใหม่แล้วลองอีกครั้ง
+    if (!r.ok) throw new Error('OneDrive ตอบกลับ ' + r.status + (r.status === 404 ? ' (ไม่พบไฟล์ ตรวจลิงก์อีกครั้ง)' : r.status === 403 ? ' (บัญชีนี้ไม่มีสิทธิ์เปิดไฟล์)' : r.status === 401 ? ' (การเข้าสู่ระบบหมดอายุ ลองโหลดหน้าใหม่)' : ''));
     return raw ? r.arrayBuffer() : r.json();
   }
   async function odLoad(force){
@@ -826,6 +832,7 @@
       if (force || tag !== odTag){
         const same = !force && S.data && S.file && S.file.name === it.name && S.file.mod === lm;   // ข้อมูลที่เก็บไว้คือไฟล์เวอร์ชันนี้อยู่แล้ว
         if (!same){
+          if (!force && typing()) return;   // กำลังพิมพ์จำนวนในตะกร้า: ไม่วาดหน้าใหม่ทับ (ไม่อัปเดต odTag จึงลองใหม่รอบหน้า)
           setStatus('idle', '🔄 กำลังโหลด Excel จาก OneDrive...');
           const buf = await odGet(base + '/content', true); if (!buf) return;
           applyFile(buf, {name: it.name, lastModified: lm, size: it.size}, force);
@@ -843,7 +850,9 @@
       await odApp.initialize();
       const res = await odApp.handleRedirectPromise();
       odAcct = (res && res.account) || odApp.getAllAccounts()[0] || null;
-    } catch(e){ toast('⚠️ เข้าสู่ระบบ Microsoft ไม่สำเร็จ: ' + (e && e.message || e)); return false; }   // ล็อกอินไม่ได้ ใช้ไฟล์ที่เลือกเองต่อ
+    } catch(e){   // ล็อกอินไม่ได้ ใช้ไฟล์ที่เลือกเองต่อ: ปิดโหมด Microsoft ในรอบนี้ ปุ่มจะกลายเป็น "เลือกไฟล์ Excel" ไม่ค้างเรียก MSAL ที่พัง
+      odApp = null; odAcct = null; OD.clientId = '';
+      toast('⚠️ เข้าสู่ระบบ Microsoft ไม่สำเร็จ: ' + (e && e.message || e)); return false; }
     if (!odAcct){ if (canPick && await loadHandle()) return false;   // เคยเลือกไฟล์ Excel เองไว้ (ตอนยังล็อกอินไม่ได้) อ่านไฟล์นั้นต่อ
       setStatus(S.data ? 'warn' : 'idle', S.data ? 'แสดงข้อมูลที่โหลดไว้ล่าสุด กดเข้าสู่ระบบเพื่อดึงราคาจาก OneDrive' : 'กดเข้าสู่ระบบ Microsoft เพื่อดึงราคาจาก OneDrive'); return true; }
     await odLoad(false);
