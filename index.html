@@ -317,10 +317,13 @@
     const latest = weekly[weekly.length - 1], prevRound = weekly[weekly.length - 2];
     const curMap = looks[looks.length - 1], prevMap = prevRound ? looks[looks.length - 2] : new Map();
     const all = [];
+    // รหัสที่สินค้าชื่อ+ขนาดนี้เคยใช้ในรอบก่อน ๆ: ถ้าเคยมีชื่อนี้อยู่แล้วแต่ใช้รหัสอื่น แปลว่ารหัสเพิ่งเลื่อนมา ไม่ใช่สินค้าเดิมที่เปลี่ยนชื่อ (ตะกร้าใช้ใน locate)
+    const oldCodes = new Map(); weekly.slice(0, -1).forEach(w => w.items.forEach(p => { const k = p.name + '|' + p.spec; if (!oldCodes.has(k)) oldCodes.set(k, []); oldCodes.get(k).push(p); }));
+    const codeMoved = (p, f) => !!p[f] && (oldCodes.get(p.name + '|' + p.spec) || []).some(o => o[f] !== p[f]);
     (latest ? latest.items : []).forEach(p => { const o = findIn(prevMap, p, curMap);
       // ราคาทุกรอบของสินค้านี้ [วันที่, Makro, GoWholesale] ใช้วาดกราฟตอนเอาเมาส์ชี้ราคา
       const series = weekly.map((w, i) => { const x = i === weekly.length - 1 ? p : findIn(looks[i], p, curMap); return x && (x.makroPrice != null || x.wholesalePrice != null) ? [w.date, x.makroPrice, x.wholesalePrice] : null; }).filter(Boolean);
-      all.push({...p, series, prevMakroPrice: o ? o.makroPrice : null, prevWholesalePrice: o ? o.wholesalePrice : null,
+      all.push({...p, series, mkMoved: codeMoved(p, 'mk'), gwMoved: codeMoved(p, 'gw'), prevMakroPrice: o ? o.makroPrice : null, prevWholesalePrice: o ? o.wholesalePrice : null,
         refText: (p.makroPrice == null && p.wholesalePrice == null && p.ref) ? money(p.ref) : ''}); });
     const weeklyCats = new Set(all.map(p => p.cat));
     catalogs.forEach(([n, aoa]) => { const c = parseCatalog(n, aoa); if (!c || weeklyCats.has(c.cat)) return; c.items.forEach(p => all.push({...p, prevMakroPrice:null, prevWholesalePrice:null})); });
@@ -350,14 +353,14 @@
   const ref = p => ({id:p.id, mk:p.mk, gw:p.gw, name:p.name, spec:p.spec});
   // หาสินค้าใหม่ให้รายการในตะกร้า เมื่อรหัส/ลำดับใน Excel เปลี่ยน
   function locate(it){
-    const P = D().products, same = p => !((it.mk && p.mk && it.mk !== p.mk) || (it.gw && p.gw && it.gw !== p.gw));
-    const byId = find(it.id);
-    // รหัสตรงกันอย่างเดียว (ชื่อเปลี่ยน) ยอมรับเฉพาะเมื่อรหัสนั้นมีสินค้าเดียว กันสลับไปเป็นสินค้าอื่นที่ใช้รหัสซ้ำ
-    const uniq = (f, v) => P.filter(p => p[f] === v).length === 1;
-    if (byId && (!it.name || byId.name === it.name || (it.mk && byId.mk === it.mk && uniq('mk', it.mk)) || (it.gw && byId.gw === it.gw && uniq('gw', it.gw)))) return byId;
-    const one = arr => arr.length === 1 ? arr[0] : null;
-    return (it.mk && one(P.filter(p => p.mk === it.mk))) || (it.gw && one(P.filter(p => p.gw === it.gw)))
-      || (it.name && one(P.filter(p => p.name === it.name && p.spec === it.spec && same(p)))) || null;
+    const P = D().products, byId = find(it.id), one = arr => arr.length === 1 ? arr[0] : null;
+    const same = p => p.name === it.name && (it.spec == null || p.spec === it.spec);
+    if (byId && (!it.name || same(byId))) return byId;
+    // ชื่อ+ขนาดมาก่อนรหัส: Excel บางรอบรหัสเลื่อนไปอยู่กับสินค้าอื่น ถ้าเชื่อรหัสก่อน ของในตะกร้าจะกลายเป็นสินค้าอื่น
+    const named = P.filter(same); if (named.length === 1) return named[0];
+    // ใช้รหัสได้เมื่อรหัสนั้นมีสินค้าเดียว และเป็นสินค้าเดิมที่เปลี่ยนชื่อ/ขนาดจริง (ไม่มีชื่อเดิมในไฟล์แล้ว และรหัสไม่ได้เลื่อนมาจากสินค้าอื่น)
+    const byCode = (f, moved) => { const p = it[f] && one(P.filter(p => p[f] === it[f])); return p && (same(p) || (!named.length && !p[moved])) ? p : null; };
+    return byCode('mk', 'mkMoved') || byCode('gw', 'gwMoved');
   }
   // สินค้าที่หาไม่เจอในไฟล์ ไม่ลบทิ้ง แต่เก็บไว้เป็น missing (สีเทา ให้กดลบเอง) เผื่อเลือกไฟล์ผิด/ไฟล์ซิงก์ไม่ครบ
   // เลือกไฟล์ที่ถูกกลับมา สินค้าจะกลับมาใช้ได้เอง; คืนค่ารายชื่อที่เพิ่งหาไม่เจอในรอบนี้
@@ -896,13 +899,16 @@
   const odShareId = u => 'u!' + btoa(unescape(encodeURIComponent(u.trim()))).replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-');
   // interactive = ผู้ใช้กดปุ่มเอง หรือเพิ่งเปิดหน้า: ถ้าต้องล็อกอินใหม่ พาไปหน้า Microsoft ได้
   // ตอนเช็กอัตโนมัติ (ทุก 1 นาที / สลับกลับมาที่แท็บ) ไม่พาออกจากหน้าเอง แค่ตั้ง odExpired ให้ผู้ใช้กดเข้าสู่ระบบใหม่
+  // odTried = พาไปหน้า Microsoft แล้วยังไม่ได้ล็อกอินสำเร็จ (กดยกเลิก/กดย้อนกลับ): เปิดหน้ามาอีกครั้งไม่พาไปเอง ไม่งั้นวนไม่จบและเข้าดูราคา/ตะกร้าไม่ได้
+  const odTried = v => { try { if (v === undefined) return !!sessionStorage.getItem('makroWs.odTried'); v ? sessionStorage.setItem('makroWs.odTried', '1') : sessionStorage.removeItem('makroWs.odTried'); } catch(e){} };
+  window.addEventListener('pageshow', e => { if (e.persisted && odBusy) location.reload(); });   // กดย้อนกลับจากหน้า Microsoft แล้วเบราว์เซอร์คืนหน้าเดิมที่ค้างรออยู่: เริ่มใหม่
   async function odToken(refresh, interactive){
     const req = {scopes: OD_SCOPES, account: odAcct, forceRefresh: !!refresh};
-    try { const t = (await odApp.acquireTokenSilent(req)).accessToken; odExpired = false; return t; }
+    try { const t = (await odApp.acquireTokenSilent(req)).accessToken; odExpired = false; odTried(false); return t; }
     catch(e){
       // เน็ตหลุด/timeout = แจ้ง error แล้วลองใหม่รอบหน้า; ต้องล็อกอินใหม่จริง ๆ เท่านั้นถึงจะพาไปหน้า Microsoft
       if (!(e instanceof msal.InteractionRequiredAuthError)) throw e;
-      if (interactive){ await odApp.acquireTokenRedirect(req); return null; }
+      if (interactive){ odTried(true); await odApp.acquireTokenRedirect(req); return null; }
       odExpired = true; return null;
     }
   }
@@ -961,7 +967,7 @@
     odAcct = (res && res.account) || odApp.getAllAccounts()[0] || null;   // ใช้บัญชีที่ล็อกอินค้างไว้ต่อได้ แม้รอบนี้ล็อกอินไม่สำเร็จ
     if (!odAcct){ if (canPick && await loadHandle()) return false;   // เคยเลือกไฟล์ Excel เองไว้ (ตอนยังล็อกอินไม่ได้) อ่านไฟล์นั้นต่อ
       setStatus(S.data ? 'warn' : 'idle', S.data ? 'แสดงข้อมูลที่โหลดไว้ล่าสุด กดเข้าสู่ระบบเพื่อดึงราคาจาก OneDrive' : 'กดเข้าสู่ระบบ Microsoft เพื่อดึงราคาจาก OneDrive'); return true; }
-    await odLoad(false, true);   // เพิ่งเปิดหน้า: ถ้าหมดอายุ พาไปล็อกอินได้เลย
+    await odLoad(false, !odTried());   // เพิ่งเปิดหน้า: ถ้าหมดอายุ พาไปล็อกอินได้เลย (ครั้งเดียว ถ้ากลับมาโดยไม่สำเร็จ ให้ผู้ใช้กดเอง)
     setInterval(() => { if (!document.hidden) odLoad(false); }, 60000);
     window.addEventListener('focus', () => odLoad(false));
     document.addEventListener('visibilitychange', () => { if (!document.hidden) odLoad(false); });

@@ -369,9 +369,23 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok((await msalLog(page)).filter(x => x[0] === 'silent').length === n1, 'หมดอายุแล้ว: ไม่ลองต่ออายุซ้ำเอง');
   await page.click('#connectBtn'); await sleep(300);
   ok((await msalLog(page)).some(x => x[0] === 'acquireTokenRedirect'), 'กดปุ่มเอง: พาไปหน้าล็อกอิน');
-  await setCfg(page, { accounts: [{ username: 'test' }], silent: 'ire' });
-  await page.reload(); await page.waitForLoadState('networkidle'); await sleep(300);
-  ok((await msalLog(page)).some(x => x[0] === 'acquireTokenRedirect'), 'เปิดหน้าใหม่ตอนหมดอายุ: พาไปหน้าล็อกอิน');
+  const redirected = async () => (await msalLog(page)).some(x => x[0] === 'acquireTokenRedirect');
+  const reopenExpired = async c => { await setCfg(page, { accounts: [{ username: 'test' }], silent: 'ire', ...c }); await page.reload(); await page.waitForLoadState('networkidle'); await sleep(300); };
+  await page.evaluate(() => sessionStorage.clear());   // เหมือนเปิดแท็บใหม่
+  await reopenExpired();
+  ok(await redirected(), 'เปิดหน้าใหม่ตอนหมดอายุ: พาไปหน้าล็อกอิน');
+  await reopenExpired({ redirectThrows: true });
+  ok(!(await redirected()), 'กดยกเลิกที่หน้า Microsoft: กลับมาแล้วไม่ถูกพาไปซ้ำ');
+  ok((await txt(page, '#count')).startsWith('แสดง ') && !(await txt(page, '#count')).includes('จาก 0'), 'กดยกเลิก: ยังเห็นราคาที่โหลดไว้', await txt(page, '#count'));
+  ok((await txt(page, '#connectBtn')).includes('เข้าสู่ระบบ Microsoft อีกครั้ง') && await visible(page, '#pickBtn'), 'กดยกเลิก: มีปุ่มเข้าสู่ระบบอีกครั้ง และปุ่มเลือกไฟล์เอง');
+  await reopenExpired();
+  ok(!(await redirected()), 'กดย้อนกลับจากหน้า Microsoft: ไม่ถูกพาไปซ้ำ');
+  await page.click('#connectBtn'); await sleep(300);
+  ok(await redirected(), 'หลังยกเลิก: กดปุ่มเองแล้วไปหน้าล็อกอินได้');
+  await setCfg(page, { accounts: [{ username: 'test' }] }); await page.reload(); await page.waitForLoadState('networkidle'); await sleep(300);
+  ok((await txt(page, '#fileStatus')).includes('เชื่อมกับ'), 'ล็อกอินสำเร็จ: เชื่อมกับ OneDrive ตามปกติ', await txt(page, '#fileStatus'));
+  await reopenExpired();
+  ok(await redirected(), 'หมดอายุครั้งต่อไป: พาไปหน้าล็อกอินให้เหมือนเดิม');
   ok(page.errors.length === 0, 'ไม่มี JavaScript error', page.errors);
   await page.ctx.close();
 
@@ -547,6 +561,34 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await page.goto('about:blank'); await cdp2.send('Network.clearBrowserCache'); await page.ctx.setOffline(true); await reopen(page);
   ok((await pair(page)) === '4/4', 'ไม่มีเน็ตหลังจากนั้น: เปิดเวอร์ชันใหม่ทั้งคู่จากสำเนา', await pair(page));
   over = {}; await page.ctx.close();
+
+  section('25. รหัสใน Excel เลื่อนไปอยู่กับสินค้าอื่น: ของในตะกร้าต้องเป็นสินค้าเดิม');
+  const XLSX = require('../vendor/xlsx.full.min.js');
+  const HD = ['หมวด', 'รหัส Makro', 'รหัส Wholesale', 'รายการ', 'ยี่ห้อ', 'ขนาด', 'ราคา Makro', 'ราคา Go Wholesale'];
+  const book = (...rounds) => { const wb = XLSX.utils.book_new(); rounds.forEach((rows, i) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([HD, ...rows.map(x => ['ของแห้ง', x[0], x[1], x[2], '', x[3], x[4], x[4] + 5])]), `${i + 1}.12.69`)); return Buffer.from(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' })); };
+  const OIL = (mk, gw) => [mk, gw, 'น้ำมันงา', '1 ล.', 100], VIN = (mk, gw) => [mk, gw, 'น้ำส้มสายชู', '1 ล.', 30], SALT = (mk, gw) => [mk, gw, 'เกลือ', '1 กก.', 9];
+  const base = [OIL(1001, 2001), VIN(1002, 2002)];
+  // ใส่ของชื่อ name ลงตะกร้าจากไฟล์แรก แล้วโหลดไฟล์ที่เหลือตามลำดับ คืนข้อความในตะกร้า
+  const cartAfter = async (name, first, ...next) => {
+    page = await newPage(); await page.goto(BASE + '#local'); await page.waitForLoadState('networkidle');
+    const load = async buf => { await page.evaluate(() => { document.querySelector('#fileStatus').textContent = ''; }); await page.setInputFiles('#fileInput', { name: 'x.xlsx', mimeType: 'application/octet-stream', buffer: buf }); await page.waitForFunction(() => /แล้ว/.test(document.querySelector('#fileStatus').textContent)); };
+    await load(first);
+    await page.fill('#smart', name); await page.press('#smart', 'Enter');
+    for (const b of next) await load(b);
+    const t = await txt(page, '#cartGrid'), errs = page.errors.length; await page.ctx.close(); return errs ? 'JS ERROR' : t;
+  };
+  const gray = 'ไม่มีในไฟล์ Excel';
+  let ct = await cartAfter('น้ำมันงา', book(base), book(base, [SALT(1000, 2000), OIL(1002, 2002), VIN(1001, 2001)]));
+  ok(ct.includes('น้ำมันงา') && ct.includes('฿100') && !ct.includes('น้ำส้มสายชู') && !ct.includes(gray), 'รหัสสลับกัน: น้ำมันงายังเป็นน้ำมันงา ราคาเดิม', ct);
+  ct = await cartAfter('น้ำมันงา', book(base), book(base, [VIN(1001, 2001)]));
+  ok(ct.includes('น้ำมันงา') && ct.includes(gray) && !ct.includes('น้ำส้มสายชู'), 'สินค้าหายไปและรหัสไปอยู่กับสินค้าอื่น: เป็นสีเทา ไม่กลายเป็นสินค้าอื่น', ct);
+  ct = await cartAfter('น้ำมันงา', book(base), book(base, [VIN(1001, 2001)]), book(base, [VIN(1001, 2001)], [VIN(1001, 2001)]));
+  ok(ct.includes('น้ำมันงา') && ct.includes(gray) && !ct.includes('น้ำส้มสายชู'), 'รอบถัดไปก็ยังเป็นสีเทา', ct);
+  ct = await cartAfter('น้ำมันงา', book(base), book(base, [[1001, 2001, 'น้ำมันงาแท้', '1 ล.', 100], VIN(1002, 2002)]));
+  ok(ct.includes('น้ำมันงาแท้') && !ct.includes(gray), 'เปลี่ยนชื่อจริง (รหัสเดิม): ตามไปชื่อใหม่ได้เหมือนเดิม', ct);
+  const big = (mk, gw) => [mk, gw, 'น้ำมันงา', '5 ล.', 450];
+  ct = await cartAfter('1001', book([OIL(1001, 2001), big(1003, 2003)]), book([OIL(1001, 2001), big(1003, 2003)], [OIL(1003, 2003), big(1001, 2001)]));
+  ok(ct.includes('1 ล.') && ct.includes('฿100') && !ct.includes('5 ล.'), 'ชื่อเดียวกันคนละขนาด รหัสสลับกัน: ยังเป็นขนาดเดิม', ct);
 
   await browser.close(); server.close();
   console.log(`\n==== ผ่าน ${pass} / ${pass + fail} ====`);
