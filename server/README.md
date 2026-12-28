@@ -1,6 +1,6 @@
 # เซิร์ฟเวอร์ดึงราคาจาก Teams อัตโนมัติ
 
-> เวอร์ชันนี้แยกอยู่ใน branch `claude/project-thread-h7hpqh` เว็บปัจจุบัน (GitHub Pages) ใช้ `main` จึงไม่เปลี่ยนตาม
+> เวอร์ชันนี้แยกอยู่ใน branch `server-version` (ชื่อเดิม `claude/project-thread-h7hpqh`) เว็บปัจจุบัน (GitHub Pages) ใช้ `main` จึงไม่เปลี่ยนตาม
 
 เว็บเดิม + เซิร์ฟเวอร์เล็กๆ บน Cloudflare Workers (ฟรี) ที่อ่านไฟล์ Excel ราคาใน Teams ให้เอง
 - ผู้ใช้เปิดเว็บ ใส่รหัสผ่านครั้งเดียว (จำไว้ 30 วัน) ไม่ต้องล็อกอิน Microsoft ไม่ต้องเลือกไฟล์
@@ -31,7 +31,7 @@
 
 1. สมัคร https://dash.cloudflare.com (ฟรี)
 2. **Workers & Pages > Create > Import a repository** > เลือก GitHub `iceza556/makro-ws`
-   - Production branch: `claude/project-thread-h7hpqh`
+   - Production branch: `server-version` (ถ้ายังไม่ได้เปลี่ยนชื่อ ใช้ `claude/project-thread-h7hpqh`)
    - Root directory: `server`
    - ถ้าชื่อโปรเจกต์ไม่ใช่ `makro-ws` ให้แก้เป็น `makro-ws` ให้ตรงกับ `wrangler.toml`
    - กด Deploy จะได้ลิงก์ประมาณ `https://makro-ws.<ชื่อ>.workers.dev`
