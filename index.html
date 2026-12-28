@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="เทียบราคา M/W">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link href="vendor/tailwind.css?v=db8ecc3a" rel="stylesheet">
+<link href="vendor/tailwind.css?v=1517ab88" rel="stylesheet">
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="vendor/msal-browser.min.js"></script>
 <style>
@@ -77,7 +77,7 @@
         <div id="cartOther" class="divide-y"></div>
       </div>
     </div>
-    <div id="sumBar" class="bg-slate-800 text-white rounded-xl px-3 py-2.5 sm:p-4 max-md:fixed max-md:inset-x-2 max-md:bottom-2 max-md:z-30 max-md:shadow-lg flex flex-wrap items-center justify-between gap-3 max-md:gap-y-1">
+    <div id="sumBar" class="bg-slate-800 text-white rounded-xl px-3 py-2.5 sm:p-4 fixed inset-x-2 bottom-2 md:inset-x-5 md:bottom-3 md:mx-auto md:max-w-[69.5rem] z-30 shadow-lg flex flex-wrap items-center justify-between gap-3 max-md:gap-y-1">
       <div class="flex min-w-0 gap-3 sm:gap-6 max-md:contents">
         <div class="shrink-0"><div class="text-xs text-slate-300">ยอดรวม<span class="max-sm:hidden">ทั้งหมด</span></div><div id="grand" class="text-lg sm:text-2xl font-bold"></div></div>
         <div class="min-w-0 max-md:contents"><div class="max-md:mr-auto"><div class="text-xs text-slate-300">ประหยัด<span class="max-sm:hidden">ไปได้</span></div><div id="saved" class="text-lg sm:text-2xl font-bold text-emerald-300"></div></div>
@@ -540,8 +540,8 @@
     const has = c.length > 0;
     $('#cartEmpty').classList.toggle('hidden', has); $('#cartGrid').classList.toggle('hidden', !has);
     $('#sumBar').classList.toggle('hidden', !has); $('#sumBar').classList.toggle('flex', has);
-    // มือถือ: แถบยอดรวมติดด้านล่างจอตลอด เว้นที่ท้ายหน้าไม่ให้บังรายการสุดท้าย และยกปุ่มขึ้นบนสุดไว้เหนือแถบ
-    document.body.classList.toggle('max-md:pb-[var(--sum-space,8rem)]', has); ['#toTop', '#toast', '#undoBar'].forEach(s => $(s).classList.toggle('max-md:bottom-[var(--sum-space,8rem)]', has));
+    // แถบยอดรวมติดด้านล่างจอตลอด (ทั้งมือถือและคอม) เว้นที่ท้ายหน้าไม่ให้บังรายการสุดท้าย และยกปุ่มขึ้นบนสุดไว้เหนือแถบ
+    document.body.classList.toggle('pb-[var(--sum-space,8rem)]', has); ['#toTop', '#toast', '#undoBar'].forEach(s => $(s).classList.toggle('!bottom-[var(--sum-space,8rem)]', has));
     $('#sideM').classList.toggle('max-md:hidden', !html.makro); $('#sideW').classList.toggle('max-md:hidden', !html.ws);
     $('#sideO').classList.toggle('hidden', !html.other);
     $('#totMakro').textContent = money(tot.makro); $('#totWs').textContent = money(tot.ws);
@@ -554,7 +554,7 @@
     $('#suspectTxt').textContent = suspectN ? `ไม่นับ ${suspectN} รายการที่ต้องตรวจสอบราคา` : '';
     $('#suspectTxt').classList.toggle('hidden', !suspectN);
   }
-  // แถบยอดรวมบนมือถือสูงไม่คงที่ (มีบรรทัด "จ่ายเพิ่ม"/"ไม่นับ" หรือยอดเงินยาว): เว้นที่ท้ายหน้าตามความสูงจริง ไม่ให้บังส่วนท้ายสุด
+  // แถบยอดรวมสูงไม่คงที่ (มีบรรทัด "จ่ายเพิ่ม"/"ไม่นับ" หรือยอดเงินยาว): เว้นที่ท้ายหน้าตามความสูงจริง ไม่ให้บังส่วนท้ายสุด
   if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--sum-space', Math.max(128, $('#sumBar').offsetHeight + 24) + 'px')).observe($('#sumBar'));
   function addToCart(id){
     const p = find(id); if (!p) return;

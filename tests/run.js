@@ -615,6 +615,20 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   }
   await page.setViewportSize({ width: 768, height: 900 }); await page.click('#tbody button');
   ok((await txt(page, '#cartGrid')).includes('น้ำมันงา'), 'กว้าง 768px: กดปุ่มสั่งซื้อในตารางแล้วลงตะกร้า');
+
+  section('27. คอม: แถบยอดรวมติดด้านล่างจอ เห็นตลอดตอนเลื่อนตาราง');
+  await page.setInputFiles('#fileInput', { name: 'y.xlsx', mimeType: 'application/octet-stream', buffer: book([OIL(1001, 2001)], Array.from({ length: 40 }, (_, i) => [1001 + i, 2001 + i, i ? 'สินค้า ' + i : 'น้ำมันงา', '1 ล.', 100 + i])) });
+  await page.waitForFunction(() => document.querySelectorAll('#tbody button').length === 40);
+  for (const w of [768, 1024, 1280, 1920]) {
+    await page.setViewportSize({ width: w, height: 800 });
+    const m = await page.evaluate(async () => { const q = s => document.querySelector(s).getBoundingClientRect(), out = {};
+      for (const [k, y] of [['top', 0], ['mid', 900], ['end', 1e7]]) { window.scrollTo(0, y); await new Promise(r => setTimeout(r, 60)); const b = q('#sumBar'); out[k] = b.top > 0 && b.bottom <= innerHeight && b.bottom > innerHeight - 30; }
+      const b = q('#sumBar'), sec = q('#histSec'), up = q('#toTop');
+      return { ...out, align: Math.abs(b.left - sec.left) < 1 && Math.abs(b.right - sec.right) < 1, clear: sec.bottom <= b.top, up: up.bottom <= b.top }; });
+    ok(Object.values(m).every(Boolean), `กว้าง ${w}px: แถบยอดรวมอยู่ล่างจอตลอด ตรงแนวกับหน้า และไม่บังท้ายหน้า`, m);
+  }
+  { const g = await txt(page, '#grand'); await page.evaluate(() => document.querySelectorAll('#tbody button')[39].click()); ok((await txt(page, '#grand')) !== g, 'กดสั่งซื้อท้ายตาราง ยอดในแถบเปลี่ยนทันที'); }
+  await page.click('[data-act=clearCart]'); ok(!(await visible(page, '#sumBar')) && await visible(page, '#undoBar'), 'ล้างตะกร้า: แถบหายไป ปุ่มยกเลิกยังอยู่');
   await page.ctx.close();
 
   await browser.close(); server.close();
