@@ -168,6 +168,9 @@
     tenant: 'b90fa294-8084-4d8c-852e-e80493693487'   // Directory (tenant) ID ของบริษัท
   };
   const OD_SCOPES = ['Files.Read.All'];
+  // เวอร์ชันเซิร์ฟเวอร์ (โฟลเดอร์ server/): เซิร์ฟเวอร์ใส่ <meta name="mw-server"> ให้ตอนส่งหน้านี้ แล้วหน้าเว็บดึงไฟล์ผ่านเซิร์ฟเวอร์แทนการล็อกอิน Microsoft
+  // ใช้ขั้นตอนโหลด/เช็กไฟล์ชุดเดียวกับ OneDrive ข้างล่าง ต่างแค่ที่มาของไฟล์ (odGet) และข้อความ; เปิดแบบเว็บปกติไม่มี meta นี้ จึงไม่มีผล
+  const SV = !!document.querySelector('meta[name="mw-server"]'), SRC = SV ? 'Teams' : 'OneDrive';
   let odApp = null, odAcct = null, odTag = null, odBusy = false, odExpired = false;   // odExpired = การเข้าสู่ระบบหมดอายุ รอให้ผู้ใช้กดเข้าสู่ระบบใหม่เอง
   let odBadTag = null;   // เวอร์ชันไฟล์ใน OneDrive ที่ดาวน์โหลดมาแล้วอ่านไม่ได้ (ไฟล์เสีย/ไม่มีรายการสินค้า): ไม่ดาวน์โหลดซ้ำจนกว่าไฟล์จะถูกแก้
   let odFail = false, odLocal = false;   // odFail = โหลดจาก OneDrive ไม่สำเร็จล่าสุด (เช่น ไม่มีสิทธิ์ในไฟล์) → ให้เลือกไฟล์ Excel เองได้; odLocal = ล็อกอินอยู่แต่ผู้ใช้เลือกไฟล์เอง → หยุดเช็ก OneDrive อัตโนมัติ จนกว่าจะกด "โหลดจาก OneDrive"
@@ -195,9 +198,10 @@
     if (saved.f && saved.f !== OD.fileLink){ OD.fileLink = saved.f; odCustom = true; }   // ลิงก์พิเศษ (ถ้าเคยเปิด) ใช้แทนไฟล์หลัก
     if (saved.off) OD.clientId = '';   // เครื่องนี้เปิด #local ไว้: ไม่ใช้ล็อกอิน ใช้ปุ่มเลือกไฟล์อย่างเดียว
   } catch(e){}
+  if (SV) odCustom = odLinkBad = false;   // ไฟล์กำหนดที่เซิร์ฟเวอร์ ลิงก์พิเศษไม่มีผล
   window.addEventListener('hashchange', () => { if (/^#(local|.*[fct]=)/.test(location.hash)) location.reload(); });   // วางลิงก์พิเศษ/#local ในแท็บที่เปิดเว็บอยู่แล้ว เบราว์เซอร์ไม่โหลดหน้าใหม่ จึงสั่งโหลดเอง
   const OD_ENABLED = true;   // เปิดระบบล็อกอิน Microsoft สำหรับทุกเครื่อง (ยกเว้นเครื่องที่เปิด #local ไว้) ปิดได้โดยเปลี่ยนเป็น false แล้วทุกเครื่องจะใช้ปุ่มเลือกไฟล์ Excel
-  const odOn = () => !!(OD_ENABLED && OD.clientId && OD.fileLink && window.msal);
+  const odOn = () => SV || !!(OD_ENABLED && OD.clientId && OD.fileLink && window.msal);
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const money = n => n == null ? '-' : '฿' + Number(n).toLocaleString('th-TH', {maximumFractionDigits: 2});
@@ -440,7 +444,7 @@
     $('#branch').value = S.branch;
     const d = D();
     $('#lastUpdate').textContent = d.round ? 'ราคารอบ ' + new Date(d.round.date).toLocaleDateString('th-TH', {day:'numeric', month:'short', year:'numeric'}) : 'ยังไม่ได้โหลดไฟล์ Excel';
-    $('#roundTxt').textContent = S.file ? '· ไฟล์แก้ไขล่าสุด ' + new Date(S.file.mod).toLocaleString('th-TH', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) : (odOn() ? '(เข้าสู่ระบบ Microsoft เพื่อเริ่ม)' : '(เลือกไฟล์ Excel เพื่อเริ่ม)');   // ชื่อไฟล์อยู่ในป้ายสถานะแล้ว ไม่แสดงซ้ำ
+    $('#roundTxt').textContent = S.file ? '· ไฟล์แก้ไขล่าสุด ' + new Date(S.file.mod).toLocaleString('th-TH', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) : (SV ? '(ดึงราคาจาก Teams อัตโนมัติ)' : odOn() ? '(เข้าสู่ระบบ Microsoft เพื่อเริ่ม)' : '(เลือกไฟล์ Excel เพื่อเริ่ม)');   // ชื่อไฟล์อยู่ในป้ายสถานะแล้ว ไม่แสดงซ้ำ
     // เครื่องนี้ใช้ไฟล์จากลิงก์พิเศษ ไม่ใช่ไฟล์หลัก: บอกให้เห็นชัด ๆ พร้อมปุ่มกลับไปใช้ไฟล์หลัก
     const oc = $('#odCustom'), showOc = odCustom && odOn();
     oc.classList.toggle('hidden', !showOc);
@@ -462,7 +466,7 @@
     const el = $('#fileStatus'), cls = {ok:'bg-emerald-50 text-emerald-700', warn:'bg-amber-50 text-amber-700', err:'bg-red-50 text-red-700', idle:'bg-slate-100 text-slate-600'}[kind];
     el.className = 'rounded-full px-3 py-1 ' + cls; setIco(el, msg);
     const fileLbl = needPerm && fileHandle ? '✅ อนุญาตให้อ่านไฟล์ Excel' : (fileHandle || S.file ? '📂 เปลี่ยนไฟล์ Excel' : '📂 เลือกไฟล์ Excel');
-    setIco($('#connectBtn'), odOn() ? (odAcct && odExpired ? '👤 เข้าสู่ระบบ Microsoft อีกครั้ง' : odAcct ? '🔄 โหลดจาก OneDrive' : '👤 เข้าสู่ระบบ Microsoft') : fileLbl);
+    setIco($('#connectBtn'), odOn() ? (odAcct && odExpired ? (SV ? '👤 ใส่รหัสผ่านอีกครั้ง' : '👤 เข้าสู่ระบบ Microsoft อีกครั้ง') : odAcct || SV ? '🔄 โหลดจาก ' + SRC : '👤 เข้าสู่ระบบ Microsoft') : fileLbl);
     setIco($('#pickBtn'), fileLbl); $('#pickBtn').classList.toggle('hidden', !(odOn() && (!odAcct || odFail || odExpired)));   // ยังไม่ได้ล็อกอิน (เช่น IT ยังไม่อนุมัติ) หรือเปิดไฟล์จาก OneDrive ไม่ได้ (ไม่มีสิทธิ์/OneDrive ล่ม): เลือกไฟล์ Excel เองได้
     $('#reloadBtn').classList.toggle('hidden', !(fileHandle && kind === 'ok'));
   }
@@ -628,7 +632,7 @@
       const on = b.dataset.f === filter; b.className = 'px-2 sm:px-3 py-2 whitespace-nowrap ' + (i ? 'border-l ' : '') + (on?'bg-slate-800 text-white':'bg-white');
     });
     $('#count').textContent = `แสดง ${rows.length} จาก ${base.length} รายการ`;
-    const none = d.products.length ? 'ไม่พบสินค้า' : (odOn() ? 'ยังไม่ได้โหลดราคา — กดปุ่ม “' + ICO['👤'] + 'เข้าสู่ระบบ Microsoft” ด้านบน' : 'ยังไม่ได้โหลดไฟล์ Excel — กดปุ่ม “📂 เลือกไฟล์ Excel” ด้านบน');
+    const none = d.products.length ? 'ไม่พบสินค้า' : (SV ? 'ยังไม่ได้โหลดราคา — ดูสถานะด้านบน' : odOn() ? 'ยังไม่ได้โหลดราคา — กดปุ่ม “' + ICO['👤'] + 'เข้าสู่ระบบ Microsoft” ด้านบน' : 'ยังไม่ได้โหลดไฟล์ Excel — กดปุ่ม “📂 เลือกไฟล์ Excel” ด้านบน');
     let lastCat = null;
     $('#tbody').innerHTML = rows.length ? rows.map(p => {
       const best = st => both(p) && !tie(p) && cheaper(p) === st;
@@ -843,7 +847,16 @@
       odExpired = true; return null;
     }
   }
+  // เวอร์ชันเซิร์ฟเวอร์: ขอข้อมูลไฟล์/ตัวไฟล์จากเซิร์ฟเวอร์ (ตอบรูปแบบเดียวกับ Graph) รหัสผ่านหมดอายุ = ใช้กติกาเดียวกับการเข้าสู่ระบบหมดอายุ
+  async function svGet(raw, interactive){
+    const r = await fetch(raw ? 'api/file' : 'api/meta', {cache: 'no-store'});
+    if (r.status === 401){ if (interactive) location.reload(); else odExpired = true; return null; }   // โหลดหน้าใหม่ = เซิร์ฟเวอร์แสดงหน้าใส่รหัสผ่าน
+    if (!r.ok){ const j = await r.json().catch(() => ({})); throw new Error(j.error || 'เซิร์ฟเวอร์ตอบกลับ ' + r.status); }
+    odExpired = false;
+    return raw ? r.arrayBuffer() : r.json();
+  }
   async function odGet(path, raw, interactive){
+    if (SV) return svGet(raw, interactive);
     const go = t => fetch('https://graph.microsoft.com/v1.0' + path, {headers: {Authorization: 'Bearer ' + t}});
     let t = await odToken(false, interactive); if (!t) return null;
     let r = await go(t);
@@ -858,7 +871,7 @@
     if (odLocal && !force) return;     // ผู้ใช้เลือกไฟล์ Excel เองอยู่: ไม่โหลดจาก OneDrive ทับ
     odBusy = true;
     const interactive = !!(force || boot);
-    const expired = () => { if (odExpired){ setStatus('warn', '⚠️ การเข้าสู่ระบบหมดอายุ กดปุ่ม "เข้าสู่ระบบ Microsoft อีกครั้ง" เพื่อโหลดราคาล่าสุด'); } };
+    const expired = () => { if (odExpired){ setStatus('warn', SV ? '⚠️ รหัสผ่านหมดอายุ กดปุ่ม "ใส่รหัสผ่านอีกครั้ง" เพื่อโหลดราคาล่าสุด' : '⚠️ การเข้าสู่ระบบหมดอายุ กดปุ่ม "เข้าสู่ระบบ Microsoft อีกครั้ง" เพื่อโหลดราคาล่าสุด'); } };
     try {
       const base = '/shares/' + odShareId(odLink(OD.fileLink)) + '/driveItem';
       const it = await odGet(base + '?$select=name,eTag,cTag,size,lastModifiedDateTime', false, interactive); if (!it) return expired();
@@ -869,22 +882,24 @@
         const same = !force && S.data && S.file && S.file.name === it.name && S.file.mod === lm;   // ข้อมูลที่เก็บไว้คือไฟล์เวอร์ชันนี้อยู่แล้ว
         if (!same){
           if (!force && typing()) return;   // กำลังพิมพ์จำนวนในตะกร้า: ไม่วาดหน้าใหม่ทับ (ไม่อัปเดต odTag จึงลองใหม่รอบหน้า)
-          setStatus('idle', '🔄 กำลังโหลด Excel จาก OneDrive...');
+          setStatus('idle', '🔄 กำลังโหลด Excel จาก ' + SRC + '...');
           const buf = await odGet(base + '/content', true, interactive); if (!buf) return expired();
           try { applyFile(buf, {name: it.name, lastModified: lm, size: it.size}, force); odBadTag = null; }
-          catch(e){ odBadTag = tag; throw new Error('อ่านไฟล์ Excel จาก OneDrive ไม่ได้ (' + (e && e.message || e) + ') ยังใช้ราคาเดิมอยู่ จะโหลดใหม่เมื่อไฟล์ถูกแก้'); }   // ดาวน์โหลดได้แต่ไฟล์เสีย: จำเวอร์ชันนี้ไว้ (เน็ตหลุด/ไม่มีสิทธิ์ ไม่นับ ลองใหม่รอบหน้าตามปกติ)
+          catch(e){ odBadTag = tag; throw new Error('อ่านไฟล์ Excel จาก ' + SRC + ' ไม่ได้ (' + (e && e.message || e) + ') ยังใช้ราคาเดิมอยู่ จะโหลดใหม่เมื่อไฟล์ถูกแก้'); }   // ดาวน์โหลดได้แต่ไฟล์เสีย: จำเวอร์ชันนี้ไว้ (เน็ตหลุด/ไม่มีสิทธิ์ ไม่นับ ลองใหม่รอบหน้าตามปกติ)
         }
         odTag = tag;
       }
       odFail = false;
       if (odLocal){ odLocal = false; stopPoll(); fileHandle = null; }   // กลับมาใช้ OneDrive ได้แล้ว: เลิกเช็กไฟล์ที่เลือกเอง
-      setStatus('ok', `เชื่อมกับ ${it.name} บน OneDrive อัปเดตอัตโนมัติเมื่อไฟล์เปลี่ยน`);
+      setStatus('ok', `เชื่อมกับ ${it.name} บน ${SRC} อัปเดตอัตโนมัติเมื่อไฟล์เปลี่ยน`);
     } catch(e){ odFail = true; setStatus('err', '⚠️ ' + (e && e.message || e));
-      if (odLocal) toast('⚠️ ยังโหลดจาก OneDrive ไม่ได้ ใช้ไฟล์ที่เลือกเองต่อ: ' + (e && e.message || e)); }   // ป้ายสถานะจะกลับไปแสดงไฟล์ที่เลือกเอง จึงแจ้งซ้ำเป็นข้อความเด้ง
+      if (odLocal) toast('⚠️ ยังโหลดจาก ' + SRC + ' ไม่ได้ ใช้ไฟล์ที่เลือกเองต่อ: ' + (e && e.message || e)); }   // ป้ายสถานะจะกลับไปแสดงไฟล์ที่เลือกเอง จึงแจ้งซ้ำเป็นข้อความเด้ง
     finally { odBusy = false; }
   }
   async function odInit(){
     if (!odOn()) return false;
+    if (SV) odApp = odAcct = {};   // ไม่ใช้ MSAL: เซิร์ฟเวอร์เป็นคนล็อกอิน
+    else {
     // ที่อยู่กลับมาหลังล็อกอินต้องตรงกับที่ลงทะเบียนไว้ใน Microsoft Entra: เปิดด้วย .../index.html ก็ใช้ .../ เหมือนกัน ไม่งั้นล็อกอินไม่ผ่าน (AADSTS50011)
     try {
       odApp = new msal.PublicClientApplication({auth: {clientId: OD.clientId, authority: 'https://login.microsoftonline.com/' + OD.tenant, redirectUri: location.origin + location.pathname.replace(/index\.html$/i, '')}, cache: {cacheLocation: 'localStorage'}});
@@ -898,6 +913,7 @@
     odAcct = (res && res.account) || odApp.getAllAccounts()[0] || null;   // ใช้บัญชีที่ล็อกอินค้างไว้ต่อได้ แม้รอบนี้ล็อกอินไม่สำเร็จ
     if (!odAcct){ if (canPick && await loadHandle()) return false;   // เคยเลือกไฟล์ Excel เองไว้ (ตอนยังล็อกอินไม่ได้) อ่านไฟล์นั้นต่อ
       setStatus(S.data ? 'warn' : 'idle', S.data ? 'แสดงข้อมูลที่โหลดไว้ล่าสุด กดเข้าสู่ระบบเพื่อดึงราคาจาก OneDrive' : 'กดเข้าสู่ระบบ Microsoft เพื่อดึงราคาจาก OneDrive'); return true; }
+    }
     await odLoad(false, true);   // เพิ่งเปิดหน้า: ถ้าหมดอายุ พาไปล็อกอินได้เลย
     setInterval(() => { if (!document.hidden) odLoad(false); }, 60000);
     window.addEventListener('focus', () => odLoad(false));

@@ -1,0 +1,7 @@
+{
+  "name": "makro-ws-server-tests",
+  "private": true,
+  "description": "ทดสอบเวอร์ชันเซิร์ฟเวอร์ด้วยตัวจำลอง Cloudflare + Microsoft ปลอม (ราคาไม่ใช่ของจริง)",
+  "scripts": { "test": "node run.js" },
+  "dependencies": { "miniflare": "^5.20261217.1", "playwright-core": "^1.66.1" }
+}

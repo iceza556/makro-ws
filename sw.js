@@ -13,6 +13,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request, url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;   // ไฟล์จากที่อื่น (Microsoft, ฟอนต์) ให้เบราว์เซอร์จัดการเอง
+  if (/\/(api\/.*|login|logout)$/.test(url.pathname)) return;   // เวอร์ชันเซิร์ฟเวอร์: ไม่เก็บไฟล์ราคา/หน้าใส่รหัสผ่านไว้ในเครื่อง
   const nav = req.mode === 'navigate';
   e.respondWith(fetch(req).then(res => {
     if (res.ok){ const copy = res.clone(); caches.open(CACHE).then(c => c.put(nav ? './' : req, copy)); }   // ทุกหน้าของแอปคือหน้าเดียวกัน เก็บไว้ที่ './'
