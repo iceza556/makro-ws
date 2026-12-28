@@ -9,13 +9,16 @@ const MAIN_LINK = 'https://absolutian.sharepoint.com/:x:/s/3sOffice-Departmentof
 
 // ---------- static server (เสิร์ฟที่ /makro-ws/ เหมือน GitHub Pages) ----------
 const types = {'.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css', '.webmanifest':'application/manifest+json', '.png':'image/png', '.md':'text/plain; charset=utf-8'};
+let lagCss = 0;   // หน่วงเฉพาะไฟล์ CSS
 let lag = 0;   // หน่วงเซิร์ฟเวอร์ (มิลลิวินาที) จำลองเน็ตช้า
+let over = {};   // แทนที่ไฟล์บางตัว จำลองการปล่อยเวอร์ชันใหม่
 const server = http.createServer(async (q, r) => {
+  if (lagCss && q.url.includes('tailwind.css')) await new Promise(ok => setTimeout(ok, lagCss));
   if (lag) await new Promise(ok => setTimeout(ok, lag));
   let p = decodeURIComponent(q.url.split('?')[0]).replace(/^\/makro-ws/, ''); if (p.endsWith('/')) p += 'index.html';
-  const f = path.join(ROOT, p);
+  const f = path.join(ROOT, p), rel = p.slice(1);
   if (!f.startsWith(ROOT) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
-  r.writeHead(200, {'content-type': types[path.extname(f)] || 'application/octet-stream'}); r.end(fs.readFileSync(f));
+  r.writeHead(200, {'content-type': types[path.extname(f)] || 'application/octet-stream', ...(rel in over && rel.endsWith('.css') ? {'cache-control': 'max-age=600'} : {})}); r.end(rel in over ? over[rel] : fs.readFileSync(f));
 }).listen(PORT);
 
 // ---------- tiny test harness ----------
@@ -517,6 +520,33 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await go(page, BASE + '#local'); await page.setInputFiles('#fileInput', V1); await sleep(1400);
   ok((await txt(page, '#fileStatus')).includes('ดาวน์โหลดไฟล์ลงเครื่องก่อน'), 'เลือกไฟล์แบบธรรมดา (iPhone): บอกเหมือนกัน', await txt(page, '#fileStatus'));
   await page.ctx.close();
+
+  section('24. ปล่อยเวอร์ชันใหม่: หน้าเว็บกับ CSS ต้องมาคู่กัน');
+  const srcHtml = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8'), srcCss = fs.readFileSync(path.join(ROOT, 'vendor/tailwind.css'), 'utf8');
+  const cssV = require('crypto').createHash('sha256').update(srcCss.replace(/\r\n/g, '\n')).digest('hex').slice(0, 8);
+  ok(srcHtml.includes(`href="vendor/tailwind.css?v=${cssV}"`), 'รหัส ?v= ตรงกับไฟล์ CSS (ถ้าไม่ผ่าน ให้รัน node build-css.js)', cssV);
+  // จำลองเวอร์ชัน n: หน้าเว็บมี data-rel=n และ CSS มี --rel:n (CSS ค้างในแคชได้ 10 นาทีเหมือน GitHub Pages)
+  const release = n => { over = { 'index.html': srcHtml.replace('<html', `<html data-rel="${n}"`).replace('?v=' + cssV, '?v=rel' + n), 'vendor/tailwind.css': srcCss + `:root{--rel:${n}}` }; };
+  const pair = p => p.evaluate(() => document.documentElement.dataset.rel + '/' + getComputedStyle(document.documentElement).getPropertyValue('--rel').trim());
+  const reopen = async p => { await p.goto('about:blank'); await p.goto(BASE, { waitUntil: 'commit' }); await p.waitForFunction(() => window.__wm, null, { timeout: 30000 }); };
+  page = await newPage({ sw: true }); const cdp2 = await page.ctx.newCDPSession(page);
+  await page.ctx.unrouteAll();   // Playwright ปิดแคชของเบราว์เซอร์เมื่อดักคำขอ ข้อนี้ต้องใช้แคชจริง
+  release(1); await go(page, BASE + '#local'); await page.evaluate(() => navigator.serviceWorker.ready); await page.reload(); await page.waitForLoadState('networkidle');
+  ok((await pair(page)) === '1/1', 'เวอร์ชัน 1: หน้าเว็บกับ CSS คู่กัน', await pair(page));
+  release(2); await reopen(page);
+  ok((await pair(page)) === '2/2', 'ปล่อยเวอร์ชัน 2 ขณะ CSS เก่ายังค้างในแคช: ได้หน้าใหม่พร้อม CSS ใหม่', await pair(page));
+  // เน็ตช้าแค่ไฟล์ CSS: หน้าใหม่ต้องรอ CSS ใหม่ ไม่หยิบของเก่า
+  release(3); await page.goto('about:blank'); await cdp2.send('Network.clearBrowserCache');
+  lagCss = 4000; await reopen(page); lagCss = 0;
+  ok((await pair(page)) === '3/3', 'CSS มาช้า 4 วินาที: รอของใหม่ ไม่ใช้ CSS เก่ากับหน้าใหม่', await pair(page));
+  // เน็ตช้าทั้งหมด: เปิดคู่เดิมก่อน แล้วค่อยเก็บคู่ใหม่ไว้เบื้องหลัง
+  release(4); await page.goto('about:blank'); await cdp2.send('Network.clearBrowserCache');
+  lag = 4000; await reopen(page); const slowPair = await pair(page); lag = 0;
+  ok(slowPair === '3/3', 'เน็ตช้าทั้งหมด: เปิดเวอร์ชันเดิมทั้งคู่', slowPair);
+  for (let i = 0; i < 75 && !(await page.evaluate(async () => (await (await caches.match('./')).text()).includes('data-rel="4"'))); i++) await sleep(200);
+  await page.goto('about:blank'); await cdp2.send('Network.clearBrowserCache'); await page.ctx.setOffline(true); await reopen(page);
+  ok((await pair(page)) === '4/4', 'ไม่มีเน็ตหลังจากนั้น: เปิดเวอร์ชันใหม่ทั้งคู่จากสำเนา', await pair(page));
+  over = {}; await page.ctx.close();
 
   await browser.close(); server.close();
   console.log(`\n==== ผ่าน ${pass} / ${pass + fail} ====`);
