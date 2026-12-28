@@ -434,7 +434,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const man = await page.evaluate(async () => { const l = document.querySelector('link[rel=manifest]'); const r = await fetch(l.href); return { ct: r.headers.get('content-type'), j: await r.json() }; });
   ok(man.j.display === 'standalone' && man.j.start_url === './' && man.j.short_name, 'manifest: เปิดเป็นหน้าต่างแอป, ชื่อแอป, หน้าเริ่ม', man.j);
   const names = await page.evaluate(() => [document.title, document.querySelector('meta[name=apple-mobile-web-app-title]').content]);
-  ok([man.j.name, man.j.short_name, ...names].every(n => n === 'เทียบราคา M/W'), 'ชื่อแอป ชื่อบนแท็บ และชื่อใต้ไอคอนตรงกัน', JSON.stringify([man.j.name, man.j.short_name, ...names]));
+  ok(man.j.name === names[0] && man.j.short_name === names[1], 'ชื่อแอปตรงกับชื่อบนแท็บ (แถบบนไม่ขึ้นสองชื่อ) และชื่อใต้ไอคอนตรงกันทุกเครื่อง', JSON.stringify([man.j.name, man.j.short_name, ...names]));
   const icons = await page.evaluate(async list => Promise.all(list.map(async i => { const im = new Image(); im.src = new URL(i.src, location.href); await im.decode().catch(() => {}); return [i.sizes, im.naturalWidth + 'x' + im.naturalHeight]; })), [...man.j.icons, { src: 'icons/apple-touch-icon.png', sizes: '180x180' }]);
   ok(icons.every(([want, got]) => want === got), 'ไอคอนทุกขนาดโหลดได้และขนาดตรง', icons);
   ok(man.j.icons.some(i => i.purpose === 'maskable'), 'มีไอคอนแบบ maskable สำหรับ Android');
