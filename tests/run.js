@@ -235,7 +235,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok((await page.$eval('#sumBar', e => getComputedStyle(e).position)) === 'fixed', 'มือถือ: แถบยอดรวมติดด้านล่างจอ');
   const sb = await page.$eval('#sumBar', e => e.getBoundingClientRect().bottom);
   ok(sb <= 844 && sb > 800, 'มือถือ: แถบยอดรวมอยู่ล่างสุดของจอ', sb);
-  ok(await page.$eval('body', b => b.classList.contains('max-md:pb-32')), 'มือถือ: เว้นที่ท้ายหน้าไม่ให้แถบบังรายการ');
+  // แถบยอดรวมต้องไม่บังส่วนท้ายหน้า แม้มีข้อความ "จ่ายเพิ่ม" และ "ไม่นับ" พร้อมกันบนจอแคบ
+  const clear = () => page.evaluate(async () => { window.scrollTo(0, 1e7); await new Promise(r => setTimeout(r, 100));
+    const bar = document.querySelector('#sumBar').getBoundingClientRect(), up = document.querySelector('#toTop').getBoundingClientRect(), last = document.querySelector('#histSec').getBoundingClientRect();
+    return { h: Math.round(bar.height), gap: Math.round(bar.top - last.bottom), up: Math.round(bar.top - up.bottom), wide: document.documentElement.scrollWidth - innerWidth }; });
+  let cl = await clear(); ok(cl.gap >= 0 && cl.up >= 0, 'มือถือ: เว้นที่ท้ายหน้าไม่ให้แถบบังรายการ', cl);
+  await page.tap('#cartGrid [data-act=swap]'); await page.tap('#mobileProducts article:has-text("พริกแห้ง") [data-act=order]');
+  ok(await visible(page, '#extraTxt') && await visible(page, '#suspectTxt'), 'มือถือ: แถบยอดรวมแสดงทั้ง "จ่ายเพิ่ม" และ "ไม่นับ"');
+  for (const w of [320, 360, 390, 430]) { await page.setViewportSize({ width: w, height: 844 }); await page.waitForTimeout(100); cl = await clear();
+    ok(cl.gap >= 0 && cl.up >= 0 && cl.h <= (w < 360 ? 160 : 120), `มือถือกว้าง ${w}px: แถบยอดรวมที่มีข้อความครบไม่สูงเกินและไม่บังท้ายหน้า`, cl); }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.tap('#cartGrid .p-3:has-text("พริกแห้ง") [data-act=del]'); await page.tap('#cartGrid [data-act=swap]');
   ok(!(await visible(page, '#sideW')), 'มือถือ: ตะกร้าที่ว่าง (GoWholesale) ถูกซ่อน');
   const ov = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
   ok(!ov, 'มือถือ: หน้าไม่ล้นแนวนอน');
