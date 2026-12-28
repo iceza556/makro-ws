@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d97706'/%3E%3Cpath d='M21 27L28 13M43 27L36 13' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3Crect x='9' y='25' width='46' height='7' rx='3' fill='white'/%3E%3Cpath d='M13 34H51L47 52Q46.5 55 43.5 55H20.5Q17.5 55 17 52Z' fill='white'/%3E%3Cpath d='M24 38V50M32 38V50M40 38V50' stroke='%23d97706' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <!-- ติดตั้งเป็นแอปได้ (PWA): ชื่อ/ไอคอน/สีของแอป อยู่ใน manifest.webmanifest -->
 <link rel="manifest" href="manifest.webmanifest">
-<meta name="theme-color" content="#d97706">
+<meta name="theme-color" content="#bd783f">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -64,15 +64,15 @@
     <p id="cartEmpty" class="text-center text-sm text-slate-400 py-1">ตะกร้ายังว่าง ค้นหาสินค้าด้านบนเพื่อเริ่มสั่งซื้อ</p>
     <div id="cartGrid" class="grid md:grid-cols-2 gap-3">
       <div id="sideM" class="bg-white rounded-xl border-t-4 border-red-500 border-x border-b border-slate-200">
-        <div class="flex justify-between items-center p-3 border-b"><h2 class="font-bold text-red-600">🔴 ตะกร้า Makro</h2><b id="totMakro" class="text-lg"></b></div>
+        <div class="flex justify-between items-center p-3 border-b"><h2 class="font-bold text-red-600"><span class="inline-block mr-0.5 w-[.85em] h-[.85em] align-[-.08em] rounded-full bg-red-500" aria-hidden="true"></span> ตะกร้า Makro</h2><b id="totMakro" class="text-lg"></b></div>
         <div id="cartMakro" class="divide-y"></div>
       </div>
       <div id="sideW" class="bg-white rounded-xl border-t-4 border-blue-500 border-x border-b border-slate-200">
-        <div class="flex justify-between items-center p-3 border-b"><h2 class="font-bold text-blue-600">🔵 ตะกร้า GoWholesale</h2><b id="totWs" class="text-lg"></b></div>
+        <div class="flex justify-between items-center p-3 border-b"><h2 class="font-bold text-blue-600"><span class="inline-block mr-0.5 w-[.85em] h-[.85em] align-[-.08em] rounded-full bg-blue-500" aria-hidden="true"></span> ตะกร้า GoWholesale</h2><b id="totWs" class="text-lg"></b></div>
         <div id="cartWs" class="divide-y"></div>
       </div>
       <div id="sideO" class="md:col-span-2 bg-white rounded-xl border-t-4 border-amber-500 border-x border-b border-slate-200">
-        <div class="flex justify-between items-center p-3 border-b"><h2 class="font-bold text-amber-700">🟠 ร้านอื่น <span class="text-xs font-normal text-slate-500">(ราคาอ้างอิงจาก Excel)</span></h2><b id="totOther" class="text-lg"></b></div>
+        <div class="flex justify-between items-center p-3 border-b"><h2 class="font-bold text-amber-700"><span class="inline-block mr-0.5 w-[.85em] h-[.85em] align-[-.08em] rounded-full bg-amber-500" aria-hidden="true"></span> ร้านอื่น <span class="text-xs font-normal text-slate-500">(ราคาอ้างอิงจาก Excel)</span></h2><b id="totOther" class="text-lg"></b></div>
         <div id="cartOther" class="divide-y"></div>
       </div>
     </div>
@@ -557,10 +557,10 @@
   function pillHtml(p, small){
     const pad = small ? 'px-2 py-0.5' : 'px-3 py-1', diff = both(p) ? Math.abs(p.makroPrice - p.wholesalePrice) : 0, ch = cheaper(p);
     if (ch === 'other') return `<span class="rounded-full bg-amber-50 text-amber-700 ${pad} text-xs font-semibold">${p.refText ? 'ราคาอ้างอิง ' + esc(p.refText) : 'ยังไม่มีราคาเทียบ'}${p.shop ? ' · ' + esc(p.shop) : ''}</span>`;
-    if (!both(p)) return ch === 'makro' ? `<span class="rounded-full bg-red-50 text-red-700 ${pad} text-xs font-semibold whitespace-nowrap">🔴 มีเฉพาะ Makro</span>` : `<span class="rounded-full bg-blue-50 text-blue-700 ${pad} text-xs font-semibold whitespace-nowrap">🔵 มีเฉพาะ GoWholesale</span>`;
+    if (!both(p)) return ch === 'makro' ? `<span class="rounded-full bg-red-50 text-red-700 ${pad} text-xs font-semibold whitespace-nowrap"><span class="inline-block mr-0.5 w-[.85em] h-[.85em] align-[-.08em] rounded-full bg-red-500" aria-hidden="true"></span> มีเฉพาะ Makro</span>` : `<span class="rounded-full bg-blue-50 text-blue-700 ${pad} text-xs font-semibold whitespace-nowrap"><span class="inline-block mr-0.5 w-[.85em] h-[.85em] align-[-.08em] rounded-full bg-blue-500" aria-hidden="true"></span> มีเฉพาะ GoWholesale</span>`;
     if (tie(p)) return `<span class="rounded-full bg-slate-100 text-slate-500 ${pad} text-xs font-semibold">ราคาเท่ากัน</span>`;
-    return ch === 'makro' ? `<span class="rounded-full bg-red-50 text-red-700 ${pad} text-xs font-semibold whitespace-nowrap">🔴 Makro ถูกกว่า ${m2(diff)}</span>`
-      : `<span class="rounded-full bg-blue-50 text-blue-700 ${pad} text-xs font-semibold whitespace-nowrap">🔵 GoWholesale ถูกกว่า ${m2(diff)}</span>`;
+    return ch === 'makro' ? `<span class="rounded-full bg-red-50 text-red-700 ${pad} text-xs font-semibold whitespace-nowrap"><span class="inline-block mr-0.5 w-[.85em] h-[.85em] align-[-.08em] rounded-full bg-red-500" aria-hidden="true"></span> Makro ถูกกว่า ${m2(diff)}</span>`
+      : `<span class="rounded-full bg-blue-50 text-blue-700 ${pad} text-xs font-semibold whitespace-nowrap"><span class="inline-block mr-0.5 w-[.85em] h-[.85em] align-[-.08em] rounded-full bg-blue-500" aria-hidden="true"></span> GoWholesale ถูกกว่า ${m2(diff)}</span>`;
   }
   const btnColor = p => { const ch = cheaper(p); return ch === 'other' ? 'bg-amber-600' : (ch === 'ws' && !tie(p)) ? 'bg-blue-600' : 'bg-red-600'; };
 
@@ -620,7 +620,7 @@
     $('#oCount').textContent = `แสดง ${rows.length} จาก ${all.length} รายการ`;
     // ใช้หน้าตาเดียวกับตารางเทียบราคา: หัวตาราง/แถวหมวด/ป้ายร้าน/ปุ่ม/การ์ดมือถือ
     const priceCell = p => p.refText ? `<div class="font-semibold">${esc(p.refText)}</div>` : '<span class="text-slate-400">ยังไม่มีราคา</span>';
-    const shopPill = (p, small) => `<span class="rounded-full bg-amber-50 text-amber-700 ${small ? 'px-2 py-0.5' : 'px-3 py-1'} text-xs font-semibold whitespace-nowrap">🟠 ${esc(shopLabel('other', p))}</span>`;
+    const shopPill = (p, small) => `<span class="rounded-full bg-amber-50 text-amber-700 ${small ? 'px-2 py-0.5' : 'px-3 py-1'} text-xs font-semibold whitespace-nowrap"><span class="inline-block mr-0.5 w-[.85em] h-[.85em] align-[-.08em] rounded-full bg-amber-500" aria-hidden="true"></span> ${esc(shopLabel('other', p))}</span>`;
     let lastCat = null;
     $('#oBody').innerHTML = rows.length ? rows.map(p => {
       const head = oCatF === 'all' && p.cat !== lastCat ? `<tr class="bg-slate-100"><td colspan="6" class="px-3 py-1.5 font-semibold text-slate-700">${esc(lastCat = p.cat)}</td></tr>` : '';
@@ -682,7 +682,7 @@
       const ordered = ph.map((r, i) => [r, i]).sort((a, b) => new Date(b[0].t) - new Date(a[0].t) || a[1] - b[1]).map(x => x[0]);
       const rounds = [...new Map(ordered.map(r => [r.from + '|' + r.t, r])).values()].map(r => ({key: r.from + '|' + r.t, from: r.from, t: r.t}));
       if (!openRounds && rounds.length) openRounds = new Set(rounds.slice(0, 1).map(r => r.key));   // ตั้งค่าเมื่อมีข้อมูลแล้วเท่านั้น (ตอนเปิดหน้าข้อมูลยังโหลดไม่เสร็จ)
-      const stores = [['makro','🔴 Makro','bg-red-50 text-red-700 border-red-200'],['ws','🔵 GoWholesale','bg-blue-50 text-blue-700 border-blue-200']];
+      const stores = [['makro','<span class="inline-block mr-0.5 w-[.85em] h-[.85em] align-[-.08em] rounded-full bg-red-500" aria-hidden="true"></span> Makro','bg-red-50 text-red-700 border-red-200'],['ws','<span class="inline-block mr-0.5 w-[.85em] h-[.85em] align-[-.08em] rounded-full bg-blue-500" aria-hidden="true"></span> GoWholesale','bg-blue-50 text-blue-700 border-blue-200']];
       const counts = L => { const up = L.filter(r => r.nw > r.old).length; return {up, down: L.length - up}; };
       const row = (st, r) => { const d = r.nw - r.old, pct = Math.abs(d) / r.old * 100;
         return `<tr class="border-t"><td class="p-2 pl-3 text-slate-500 text-xs whitespace-nowrap">${esc(st==='makro'?r.mk:r.gw)||'-'}</td><td class="p-2">${esc(r.name)}${pct > 50 ? ' <span class="ml-1 rounded bg-amber-100 px-1.5 text-xs text-amber-800" title="ราคาเปลี่ยนเกิน 50% อาจเป็นการเปลี่ยนขนาด/หน่วย หรือรหัสผิดใน Excel">' + ICO['⚠️'] + 'ตรวจสอบ</span>' : ''}</td><td class="p-2 whitespace-nowrap">${money(r.old)} → <b>${money(r.nw)}</b></td><td class="p-2 whitespace-nowrap ${d>0?'text-red-600':'text-emerald-600'}">${d>0?'▲ แพงขึ้น':'▼ ถูกลง'} ${r3(Math.abs(d)).toLocaleString('th-TH')} บาท</td></tr>`; };
@@ -697,10 +697,10 @@
         const num = (n, cls) => `<b class="${n ? cls : 'text-slate-300'}">${n}</b>`;
         const mini = ([st, label, colour]) => { const L = R.filter(r => r.store === st);
           // ร้านนี้ไม่มีราคาเปลี่ยนในรอบนี้: แสดงป้ายจางแทนช่องว่าง
-          if (!L.length) return `<span class="inline-flex sm:w-48 items-center justify-between gap-3 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-400"><span class="font-semibold">${label.split(' ').slice(1).join(' ')}</span><span>ราคาไม่เปลี่ยน</span></span>`;
+          if (!L.length) return `<span class="inline-flex sm:w-48 items-center justify-between gap-3 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-400"><span class="font-semibold">${label.split('> ').pop()}</span><span>ราคาไม่เปลี่ยน</span></span>`;
           const c = counts(L), [bg, , bd] = colour.split(' ');
           return `<span class="inline-flex sm:w-48 items-center justify-between gap-3 whitespace-nowrap rounded-lg border ${bd} ${bg} px-2.5 py-1">
-            <span class="font-semibold ${colour.split(' ')[1]}">${label.split(' ').slice(1).join(' ')}</span>
+            <span class="font-semibold ${colour.split(' ')[1]}">${label.split('> ').pop()}</span>
             <span>ขึ้น ${num(c.up, 'text-red-600')} · ลง ${num(c.down, 'text-emerald-600')}</span></span>`; };
         return `<details data-round="${esc(rd.key)}" class="group rounded-xl border border-slate-200" ${open ? 'open' : ''}>
           <summary class="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2.5 hover:bg-slate-50">
@@ -978,7 +978,7 @@
   document.addEventListener('visibilitychange', () => { if (!document.hidden) check(false); });
 
   // ================= กราฟราคา (เอาเมาส์ชี้ช่องราคา / แตะบนมือถือ) =================
-  const CH = {makro:{c:'#dc2626', n:'Makro'}, ws:{c:'#2563eb', n:'GoWholesale'}};
+  const CH = {makro:{c:'#c44d44', n:'Makro'}, ws:{c:'#3e6bca', n:'GoWholesale'}};
   const dm = iso => { const d = new Date(iso); return d.getDate() + '/' + (d.getMonth() + 1); };
   function chartHtml(p){
     const s = p.series || [];
