@@ -634,6 +634,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await page.click('[data-act=clearCart]'); ok(!(await visible(page, '#sumBar')) && await visible(page, '#undoBar'), 'ล้างตะกร้า: แถบหายไป ปุ่มยกเลิกยังอยู่');
   await page.ctx.close();
 
+  section('28. เปิดแอป: หน้าขึ้นทันที ไม่เป็นหน้าว่างรอไฟล์ใหญ่หรือฟอนต์');
+  page = await newPage();
+  { let free; const gate = new Promise(r => { free = r; });   // ค้างไฟล์ใหญ่และฟอนต์ไว้ แล้วดูว่าหน้าขึ้นหรือยัง
+    await page.ctx.route(/fonts\.googleapis\.com|xlsx\.full|msal-browser/, async r => { await gate; await (r.request().url().includes('fonts.') ? r.abort() : r.continue()); });
+    const nav = page.goto(BASE + '#local'); await page.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length, null, { timeout: 5000 }).catch(() => {});
+    ok(await visible(page, 'h1') && await visible(page, '#smart'), 'ชื่อแอปและช่องค้นหาขึ้นก่อนไฟล์ใหญ่โหลดเสร็จ');
+    ok(!(await visible(page, '#sumBar')) && !(await visible(page, '#cartGrid')), 'ระหว่างนั้นไม่มีแถบยอดรวม/ตะกร้าเปล่าแวบขึ้นมา');
+    free(); await nav; await page.waitForFunction(() => /ยังว่าง/.test(document.querySelector('#cartEmpty').textContent));
+    ok((await txt(page, '#fileStatus')) !== 'กำลังโหลด...' && page.errors.length === 0, 'โหลดเสร็จแล้วใช้งานได้ตามปกติ', [await txt(page, '#fileStatus'), page.errors]); }
+  await page.ctx.close();
+
   await browser.close(); server.close();
   console.log(`\n==== ผ่าน ${pass} / ${pass + fail} ====`);
   if (fails.length) console.log('ไม่ผ่าน:\n - ' + fails.join('\n - '));

@@ -15,10 +15,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="เทียบราคา M/W">
-<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- media="print" แล้วค่อยสลับ = ไม่ต้องรอฟอนต์จากเน็ตก่อนแสดงหน้า -->
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link href="vendor/tailwind.css?v=1517ab88" rel="stylesheet">
-<script src="vendor/xlsx.full.min.js"></script>
-<script src="vendor/msal-browser.min.js"></script>
 <style>
   body{font-family:'Sarabun',system-ui,sans-serif;background:#f4f5f7;color:#1f2937}
   input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
@@ -45,7 +44,7 @@
     </div>
     <p class="text-sm text-slate-600"><b id="lastUpdate"></b> <span id="roundTxt" class="text-slate-400"></span> <button data-act="goHist" class="ml-1 whitespace-nowrap text-blue-600 hover:underline">ดูประวัติราคา<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-0.15em;margin-left:.2em"><path d="m6 9 6 6 6-6"/></svg></button></p>
     <div class="flex flex-wrap items-center gap-2 text-sm">
-      <span id="fileStatus" class="rounded-full px-3 py-1 bg-slate-100 text-slate-600"></span>
+      <span id="fileStatus" class="rounded-full px-3 py-1 bg-slate-100 text-slate-600">กำลังโหลด...</span>
       <span id="odCustom" class="hidden rounded-full px-3 py-1 bg-amber-50 text-amber-700"></span>
       <button data-act="connect" id="connectBtn" class="rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">📂 เลือกไฟล์ Excel</button>
       <button data-act="pick" id="pickBtn" class="hidden rounded-lg border border-slate-300 px-3 py-1.5 hover:bg-slate-50">📂 เลือกไฟล์ Excel</button>
@@ -64,8 +63,8 @@
 
   <!-- Cart -->
   <section class="space-y-3">
-    <p id="cartEmpty" class="text-center text-sm text-slate-400 py-1">ตะกร้ายังว่าง ค้นหาสินค้าด้านบนเพื่อเริ่มสั่งซื้อ</p>
-    <div id="cartGrid" class="grid md:grid-cols-2 gap-3">
+    <p id="cartEmpty" class="text-center text-sm text-slate-400 py-1">กำลังโหลดตะกร้า...</p>
+    <div id="cartGrid" class="hidden grid md:grid-cols-2 gap-3">
       <div id="sideM" class="bg-white rounded-xl border-t-4 border-red-500 border-x border-b border-slate-200">
         <div class="flex justify-between items-center p-3 border-b"><h2 class="font-bold text-red-600">🔴 ตะกร้า Makro</h2><b id="totMakro" class="text-lg"></b></div>
         <div id="cartMakro" class="divide-y"></div>
@@ -79,7 +78,7 @@
         <div id="cartOther" class="divide-y"></div>
       </div>
     </div>
-    <div id="sumBar" class="bg-slate-800 text-white rounded-xl px-3 py-2.5 sm:p-4 fixed inset-x-2 bottom-2 md:inset-x-5 md:bottom-3 md:mx-auto md:max-w-[69.5rem] z-30 shadow-lg flex flex-wrap items-center justify-between gap-3 max-md:gap-y-1">
+    <div id="sumBar" class="bg-slate-800 text-white rounded-xl px-3 py-2.5 sm:p-4 fixed inset-x-2 bottom-2 md:inset-x-5 md:bottom-3 md:mx-auto md:max-w-[69.5rem] z-30 shadow-lg hidden flex-wrap items-center justify-between gap-3 max-md:gap-y-1">
       <div class="flex min-w-0 gap-3 sm:gap-6 max-md:contents">
         <div class="shrink-0"><div class="text-xs text-slate-300">ยอดรวม<span class="max-sm:hidden">ทั้งหมด</span></div><div id="grand" class="text-lg sm:text-2xl font-bold"></div></div>
         <div class="min-w-0 max-md:contents"><div class="max-md:mr-auto"><div class="text-xs text-slate-300">ประหยัด<span class="max-sm:hidden">ไปได้</span></div><div id="saved" class="text-lg sm:text-2xl font-bold text-emerald-300"></div></div>
@@ -158,6 +157,9 @@
 <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2 rounded-lg z-50 text-sm"></div>
 <div id="undoBar" class="hidden fixed bottom-16 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-4 py-2 rounded-lg z-50 text-sm whitespace-nowrap"></div>
 
+<!-- สองไฟล์ใหญ่นี้อยู่ท้ายหน้า ให้หน้าเว็บขึ้นก่อน ไม่ค้างเป็นหน้าว่างตอนเปิดแอป -->
+<script src="vendor/xlsx.full.min.js"></script>
+<script src="vendor/msal-browser.min.js"></script>
 <script>
 (function(){
   // ข้อมูลสินค้า/ราคา อ่านจากไฟล์ Excel เท่านั้น (อ่านอย่างเดียว ไม่เขียนกลับ)
