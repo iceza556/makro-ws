@@ -335,6 +335,23 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await sleep(400);
   ok((await txt(page, '#fileStatus')).includes('การเข้าสู่ระบบหมดอายุ'), '401 สองครั้ง: บอกว่าการเข้าสู่ระบบหมดอายุ', await txt(page, '#fileStatus'));
 
+  section('16b. OneDrive: ไฟล์ใน OneDrive เสีย ไม่ดาวน์โหลดซ้ำ');
+  await setCfg(page, { accounts: [{ username: 'test' }] });
+  const BAD = path.join(path.dirname(V1), 'bad.xlsx'); fs.writeFileSync(BAD, 'not an excel file');
+  const nBefore = await txt(page, '#count');
+  page.ctx.graph.tag = 'broken'; page.ctx.graph.file = BAD; page.ctx.graph.mod = '2026-12-07T03:00:00Z'; page.ctx.graph.calls = [];
+  for (let i = 0; i < 3; i++){ await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await sleep(400); }
+  const dls = () => page.ctx.graph.calls.filter(u => u.endsWith('/content')).length;
+  ok(dls() === 1, 'ไฟล์เสีย: เช็ก 3 รอบ ดาวน์โหลดแค่ครั้งเดียว', dls());
+  ok((await txt(page, '#fileStatus')).includes('อ่านไฟล์ Excel จาก OneDrive ไม่ได้') && (await page.$eval('#fileStatus', e => e.className)).includes('red'), 'ไฟล์เสีย: ป้ายสถานะสีแดงค้างไว้ บอกว่ายังใช้ราคาเดิม', await txt(page, '#fileStatus'));
+  ok((await txt(page, '#count')) === nBefore, 'ไฟล์เสีย: ตารางยังแสดงราคาเดิม', await txt(page, '#count'));
+  ok(await visible(page, '#pickBtn'), 'ไฟล์เสีย: มีปุ่มเลือกไฟล์ Excel เอง');
+  await page.click('#connectBtn'); await sleep(400);
+  ok(dls() === 2, 'ไฟล์เสีย: กด "โหลดจาก OneDrive" เอง ดาวน์โหลดใหม่ได้', dls());
+  page.ctx.graph.tag = 'fixed'; page.ctx.graph.file = V1; page.ctx.graph.mod = '2026-12-08T03:00:00Z';
+  await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await sleep(500);
+  ok((await txt(page, '#fileStatus')).includes('บน OneDrive') && (await txt(page, '#count')) === 'แสดง 6 จาก 6 รายการ', 'แก้ไฟล์แล้ว: เช็กอัตโนมัติโหลดไฟล์ใหม่เอง', [await txt(page, '#fileStatus'), await txt(page, '#count')]);
+
   section('17. OneDrive: การเข้าสู่ระบบหมดอายุระหว่างใช้งาน');
   await setCfg(page, { accounts: [{ username: 'test' }], silent: 'ire' });
   await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await sleep(400);

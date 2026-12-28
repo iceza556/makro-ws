@@ -161,6 +161,7 @@
   };
   const OD_SCOPES = ['Files.Read.All'];
   let odApp = null, odAcct = null, odTag = null, odBusy = false, odExpired = false;   // odExpired = การเข้าสู่ระบบหมดอายุ รอให้ผู้ใช้กดเข้าสู่ระบบใหม่เอง
+  let odBadTag = null;   // เวอร์ชันไฟล์ใน OneDrive ที่ดาวน์โหลดมาแล้วอ่านไม่ได้ (ไฟล์เสีย/ไม่มีรายการสินค้า): ไม่ดาวน์โหลดซ้ำจนกว่าไฟล์จะถูกแก้
   let odFail = false, odLocal = false;   // odFail = โหลดจาก OneDrive ไม่สำเร็จล่าสุด (เช่น ไม่มีสิทธิ์ในไฟล์) → ให้เลือกไฟล์ Excel เองได้; odLocal = ล็อกอินอยู่แต่ผู้ใช้เลือกไฟล์เอง → หยุดเช็ก OneDrive อัตโนมัติ จนกว่าจะกด "โหลดจาก OneDrive"
   // ลิงก์ธรรมดาใช้ค่าข้างบน (ไม่มีราคาในโค้ด เปิดไฟล์ได้เฉพาะคนที่ล็อกอินและมีสิทธิ์)
   // ลิงก์พิเศษ #f=<ลิงก์ไฟล์> เปลี่ยนได้แค่ไฟล์ Excel และต้องเป็นไฟล์ใน SharePoint/OneDrive ของบริษัท; #f= (ว่าง) = กลับไปใช้ไฟล์หลัก; #local = ไม่ใช้ล็อกอินในเครื่องนี้
@@ -856,12 +857,14 @@
       const lm = Date.parse(it.lastModifiedDateTime) || Date.now();   // เวลาแก้ไขล่าสุดของไฟล์บน OneDrive
       const tag = it.cTag || it.eTag;
       if (force || tag !== odTag){
+        if (!force && tag === odBadTag) return;   // ไฟล์เวอร์ชันนี้อ่านไม่ได้แล้ว: ไม่ดาวน์โหลดซ้ำทุกนาที (ป้ายสถานะสีแดงยังค้างไว้) รอจนไฟล์ถูกแก้ หรือผู้ใช้กดโหลดเอง
         const same = !force && S.data && S.file && S.file.name === it.name && S.file.mod === lm;   // ข้อมูลที่เก็บไว้คือไฟล์เวอร์ชันนี้อยู่แล้ว
         if (!same){
           if (!force && typing()) return;   // กำลังพิมพ์จำนวนในตะกร้า: ไม่วาดหน้าใหม่ทับ (ไม่อัปเดต odTag จึงลองใหม่รอบหน้า)
           setStatus('idle', '🔄 กำลังโหลด Excel จาก OneDrive...');
           const buf = await odGet(base + '/content', true, interactive); if (!buf) return expired();
-          applyFile(buf, {name: it.name, lastModified: lm, size: it.size}, force);
+          try { applyFile(buf, {name: it.name, lastModified: lm, size: it.size}, force); odBadTag = null; }
+          catch(e){ odBadTag = tag; throw new Error('อ่านไฟล์ Excel จาก OneDrive ไม่ได้ (' + (e && e.message || e) + ') ยังใช้ราคาเดิมอยู่ จะโหลดใหม่เมื่อไฟล์ถูกแก้'); }   // ดาวน์โหลดได้แต่ไฟล์เสีย: จำเวอร์ชันนี้ไว้ (เน็ตหลุด/ไม่มีสิทธิ์ ไม่นับ ลองใหม่รอบหน้าตามปกติ)
         }
         odTag = tag;
       }
