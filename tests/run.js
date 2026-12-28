@@ -645,6 +645,21 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok((await txt(page, '#fileStatus')) !== 'กำลังโหลด...' && page.errors.length === 0, 'โหลดเสร็จแล้วใช้งานได้ตามปกติ', [await txt(page, '#fileStatus'), page.errors]); }
   await page.ctx.close();
 
+  section('29. ส่วนหัว: โลโก้ใหญ่ ไม่ล้นไม่ทับกันทุกขนาดจอ');
+  page = await newPage();
+  await page.goto(BASE + '#local'); await page.waitForFunction(() => /ยังว่าง/.test(document.querySelector('#cartEmpty').textContent));
+  await page.setInputFiles('#fileInput', V1); await sleep(300);
+  for (const w of [320, 390, 768, 1024, 1280]) {
+    await page.setViewportSize({ width: w, height: 800 });
+    const m = await page.evaluate(() => { const H = document.querySelector('header'), h = H.getBoundingClientRect(), img = H.querySelector('img');
+      const els = [img, ...H.querySelectorAll('h1,p,select,#fileStatus,div>button')].filter(e => e.offsetWidth).map(e => [e.id || e.tagName, e.getBoundingClientRect()]), bad = [];
+      els.forEach(([n, a], i) => { if (a.left < h.left || a.right > h.right || a.bottom > h.bottom) bad.push('ล้น ' + n);
+        els.slice(i + 1).forEach(([k, b]) => { if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) bad.push(n + ' ทับ ' + k); }); });
+      return { logo: img.naturalWidth > 0 && img.offsetWidth === img.offsetHeight ? img.offsetWidth : 0, bad }; });
+    ok(m.logo === (w < 640 ? 56 : 84) && m.bad.length === 0, `กว้าง ${w}px: โลโก้ขึ้น ไม่มีอะไรล้นหรือทับกัน`, m);
+  }
+  await page.ctx.close();
+
   await browser.close(); server.close();
   console.log(`\n==== ผ่าน ${pass} / ${pass + fail} ====`);
   if (fails.length) console.log('ไม่ผ่าน:\n - ' + fails.join('\n - '));
