@@ -49,6 +49,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'ราคา.xlsx', cTag: ctx.graph.tag, size: 1, lastModifiedDateTime: ctx.graph.mod }) });
     });
     page.ctx = ctx;
+    // มือถือ: ปุ่มเลือกไฟล์/เข้าสู่ระบบอาจอยู่ในเมนู ต้องเปิดเมนูก่อน (เหมือนคนใช้จริง)
+    for (const k of ['click', 'tap']){ const f = page[k].bind(page); page[k] = async (sel, ...a) => { if (sel === '#connectBtn' && !(await visible(page, sel))) await page.$eval('#menuBtn', b => b.click()); return f(sel, ...a); }; }
     return page;
   }
   const go = async (page, url) => { await page.goto('about:blank'); await page.goto(url); await page.waitForLoadState('networkidle'); };
@@ -88,9 +90,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await page.click('[data-f=makro]'); ok((await txt(page, '#count')) === 'แสดง 1 จาก 6 รายการ', 'ตัวกรอง Makro ถูกกว่า = 1', await txt(page, '#count'));
   await page.click('[data-f=ws]'); ok((await txt(page, '#count')) === 'แสดง 2 จาก 6 รายการ', 'ตัวกรอง GoWholesale ถูกกว่า = 2', await txt(page, '#count'));
   await page.click('[data-f=all]');
-  await page.fill('#tblSearch', 'น้ำ'); ok((await txt(page, '#count')) === 'แสดง 2 จาก 6 รายการ', 'ค้นหาในตาราง "น้ำ" = 2', await txt(page, '#count'));
-  await page.fill('#tblSearch', '2004'); ok((await txt(page, '#count')) === 'แสดง 1 จาก 6 รายการ', 'ค้นหาด้วยรหัส 2004 = 1');
-  await page.fill('#tblSearch', '');
+  await page.fill('#smart', 'น้ำ'); ok((await txt(page, '#count')) === 'แสดง 2 จาก 6 รายการ', 'ค้นหาในตาราง "น้ำ" = 2', await txt(page, '#count'));
+  await page.fill('#smart', '2004'); ok((await txt(page, '#count')) === 'แสดง 1 จาก 6 รายการ', 'ค้นหาด้วยรหัส 2004 = 1');
+  await page.fill('#smart', '');
   await page.click('[data-cat="ของสด"]'); ok((await txt(page, '#count')) === 'แสดง 1 จาก 6 รายการ', 'กดหมวด ของสด = 1', await txt(page, '#count'));
   await page.click('[data-cat="all"]');
 
@@ -102,7 +104,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   section('4. แท็บร้านอื่น');
   await page.click('[data-tab=other]');
-  ok(await visible(page, '#otherSec'), 'แท็บร้านอื่นเปิดได้');
+  ok(await visible(page, '#oCount'), 'แท็บร้านอื่นเปิดได้');
   ok((await txt(page, '#oCount')) === 'แสดง 3 จาก 3 รายการ', 'ร้านอื่นแสดง 3 รายการ', await txt(page, '#oCount'));
   ok((await txt(page, '#oBody')).includes('109-149 บาท') && (await txt(page, '#oBody')).includes('ตลาด'), 'ร้านอื่น: ช่วงราคา 109-149 และร้าน "ตลาด"');
   await page.click('[data-tab=mw]');
@@ -453,7 +455,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(await page.evaluate(() => !!navigator.serviceWorker.controller), 'service worker ทำงานและคุมหน้าเว็บแล้ว');
   ok(!(await visible(page, '#installBtn')), 'คอมที่เบราว์เซอร์ยังไม่พร้อมติดตั้ง: ซ่อนปุ่มติดตั้งแอป');
   await page.evaluate(() => { const e = new Event('beforeinstallprompt', { cancelable: true }); e.prompt = () => { window.__prompted = 1; }; e.userChoice = Promise.resolve({ outcome: 'accepted' }); window.dispatchEvent(e); });
-  ok(await visible(page, '#installBtn'), 'เบราว์เซอร์พร้อมติดตั้ง: ปุ่ม "ติดตั้งแอป" ขึ้น');
+  await page.click('#infoBtn'); ok(await visible(page, '#installBtn'), 'เบราว์เซอร์พร้อมติดตั้ง: ปุ่ม "ติดตั้งแอป" ขึ้น');
   await page.click('#installBtn'); await sleep(200);
   ok(await page.evaluate(() => window.__prompted === 1), 'กดปุ่ม: เปิดหน้าต่างติดตั้งของเบราว์เซอร์');
   ok(!(await visible(page, '#installBtn')), 'กดติดตั้งแล้ว: ซ่อนปุ่ม');
@@ -461,7 +463,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await page.click('#tbody [data-act=order][data-id="M1001"]');
   await page.ctx.setOffline(true);
   await page.reload(); await page.waitForLoadState('domcontentloaded'); await sleep(800);
-  ok(((await txt(page, 'h1')) || '').includes('สั่งซื้อ'), 'ไม่มีเน็ต: เปิดแอปได้');
+  ok(((await txt(page, 'h1')) || '').includes('เทียบราคา'), 'ไม่มีเน็ต: เปิดแอปได้');
   ok((await txt(page, '#count')) === 'แสดง 6 จาก 6 รายการ', 'ไม่มีเน็ต: ยังเห็นราคาที่โหลดไว้', await txt(page, '#count'));
   ok((await cartNames(page, '#cartMakro')).includes('น้ำมันพืช'), 'ไม่มีเน็ต: ตะกร้ายังอยู่');
   await page.ctx.setOffline(false);
@@ -469,7 +471,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await page.ctx.close();
   page = await newPage({ ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1', viewport: { width: 390, height: 844 }, mobile: true });
   await go(page, BASE + '#local');
-  ok(await visible(page, '#installBtn'), 'iPhone: ปุ่ม "ติดตั้งแอป" ขึ้น');
+  await page.tap('#menuBtn'); ok(await visible(page, '#installBtn'), 'iPhone: ปุ่ม "ติดตั้งแอป" ขึ้น');
   await page.tap('#installBtn'); await sleep(200);
   ok((await txt(page, '#toast')).includes('เพิ่มไปยังหน้าจอโฮม'), 'iPhone: กดแล้วบอกวิธีเพิ่มไปหน้าจอโฮม', await txt(page, '#toast'));
   await page.ctx.close();
@@ -515,7 +517,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await page.goto(BASE, { waitUntil: 'commit' }); await page.waitForFunction(() => window.__wm, null, { timeout: 30000 });
   const took = Date.now() - t0;
   ok(took < 5000, 'เซิร์ฟเวอร์ตอบช้า 9 วินาที: เปิดใช้ได้ภายใน 5 วินาที', took);
-  ok(((await txt(page, 'h1')) || '').includes('สั่งซื้อ'), 'สำเนาที่เก็บไว้เป็นหน้าแอป ไม่ใช่ไฟล์อื่นที่เคยเปิด');
+  ok(((await txt(page, 'h1')) || '').includes('เทียบราคา'), 'สำเนาที่เก็บไว้เป็นหน้าแอป ไม่ใช่ไฟล์อื่นที่เคยเปิด');
   lag = 0; await page.ctx.close();
 
   section('23. เลือกไฟล์บนมือถือ (Android / iPhone)');
@@ -644,6 +646,31 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     free(); await nav; await page.waitForFunction(() => /ยังว่าง/.test(document.querySelector('#cartEmpty').textContent));
     ok((await txt(page, '#fileStatus')) !== 'กำลังโหลด...' && page.errors.length === 0, 'โหลดเสร็จแล้วใช้งานได้ตามปกติ', [await txt(page, '#fileStatus'), page.errors]); }
   await page.ctx.close();
+
+  section('29. โครงหน้า: กรอบหัว ช่องค้นหาเดียว ตะกร้าอยู่เหนือตาราง');
+  for (const w of [320, 390, 768, 1024, 1100, 1280, 1440]) {
+    const phone = w < 768; page = await newPage({ viewport: { width: w, height: 800 }, mobile: phone });
+    const head = () => page.evaluate(() => { const els = [...document.querySelectorAll('.topbar .logo,.topbar h1,.topbar .upd,#branch,.tools>.btn,#menuBtn')].filter(e => e.offsetWidth).map(e => [e.id || e.className || e.tagName, e.getBoundingClientRect()]), bad = [];
+      els.forEach(([n, a], i) => { if (a.left < 0 || a.right > innerWidth) bad.push('ล้น ' + n);
+        els.slice(i + 1).forEach(([k, b]) => { if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) bad.push(n + ' ทับ ' + k); }); });
+      const h = document.querySelector('h1'); if (h.scrollWidth > h.clientWidth) bad.push('ชื่อถูกตัด'); if (h.offsetHeight > 60) bad.push('ชื่อถูกบีบหลายบรรทัด'); if (document.documentElement.scrollWidth > innerWidth) bad.push('หน้าล้น'); return bad; });
+    await page.goto(BASE); await page.waitForFunction(() => !document.querySelector('#pickBtn').classList.contains('hidden')); let m = await head(); ok(m.length === 0 && await visible(page, '#connectBtn') && await visible(page, '#pickBtn'), `กว้าง ${w}px ก่อนเข้าสู่ระบบ: กรอบหัวไม่ล้น ไม่ทับกัน ชื่อครบ`, m); await page.goto('about:blank');
+    await page.goto(BASE + '#local'); await page.setInputFiles('#fileInput', V1); await page.waitForFunction(() => /จาก 6/.test(document.querySelector('#count').textContent));
+    m = await head(); ok(m.length === 0, `กว้าง ${w}px: กรอบหัวไม่ล้น ไม่ทับกัน ชื่อครบ`, m);
+    if (w === 390 || w === 1280) { const tap = s => phone ? page.tap(s) : page.click(s);
+      await page.fill('#smart', 'น้ำ'); ok((await txt(page, '#count')) === 'แสดง 2 จาก 6 รายการ' && await visible(page, '#smartList'), 'พิมพ์ในช่องค้นหา: กรองตารางและขึ้นรายการให้เลือก');
+      await page.press('#smart', 'Enter'); ok((await txt(page, '#count')) === 'แสดง 6 จาก 6 รายการ' && (await page.$$('input[data-qty]')).length === 1, 'กด Enter: ลงตะกร้าและตารางกลับมาครบ');
+      ok(await page.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(); return r('#cartGrid').height > 0 && r('.topbar').bottom <= r('#cartGrid').top && r('#cartGrid').bottom <= r('#list').top; }) && await visible(page, '#sumBar'), 'ตะกร้าอยู่ใต้กรอบหัว เหนือตาราง และมีแถบยอดรวม');
+      { const b = await page.$$eval('.order', bs => bs.filter(b => b.offsetWidth).map(b => { const box = b.closest('tr,article'); return [b.classList.contains('w'), /GoWholesale (ถูกกว่า|\d)|มีเฉพาะ GoWholesale/.test(box.textContent), getComputedStyle(b).backgroundColor]; }));
+        ok(phone ? new Set(b.map(x => x[2])).size === 2 : b.every(([w, t, c]) => w === t && c === (w ? 'rgb(37, 99, 235)' : 'rgb(220, 38, 38)')), 'ปุ่มสั่งซื้อ: แดง = Makro น้ำเงิน = GoWholesale', b); }
+      await tap('#cartGrid [data-act=del]'); ok(!(await visible(page, '#cartGrid')) && !(await visible(page, '#sumBar')), 'ลบชิ้นสุดท้าย: ตะกร้าและแถบหายไปเอง');
+      if (phone) { ok(await visible(page, '#connectBtn'), 'มือถือ: ตอนไฟล์ยังไม่เชื่อมอัตโนมัติ เห็นปุ่มเลือกไฟล์โดยไม่ต้องเปิดเมนู');
+        await page.tap('#menuBtn'); ok(await visible(page, '#today') && await visible(page, '[data-act=goHist]'), 'มือถือ: เมนูมีวันที่และประวัติราคา');
+        await page.$eval('#histSec', e => e.click()); await page.tap('#fltBtn'); await page.tap('[data-f=ws]'); ok((await txt(page, '#count')) === 'แสดง 2 จาก 6 รายการ' && await page.$('#fltBtn.on'), 'มือถือ: ตัวกรองร้านใช้ได้ และปุ่มบอกว่ากำลังกรอง'); }
+      else { await page.click('#infoBtn'); ok(await visible(page, '#today') && (await txt(page, '#statusNote')).includes('prices-v1'), 'ปุ่ม i: วันที่และสถานะไฟล์'); await page.keyboard.press('Escape'); ok(!(await visible(page, '#today')), 'Esc: ปิดข้อมูลเพิ่มเติม'); }
+      ok(page.errors.length === 0, 'ไม่มี JavaScript error', page.errors); }
+    await page.ctx.close();
+  }
 
   await browser.close(); server.close();
   console.log(`\n==== ผ่าน ${pass} / ${pass + fail} ====`);
