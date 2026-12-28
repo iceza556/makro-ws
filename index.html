@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="สั่งซื้อ M/W">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link href="vendor/tailwind.css?v=86d46aed" rel="stylesheet">
+<link href="vendor/tailwind.css?v=b9844baa" rel="stylesheet">
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="vendor/msal-browser.min.js"></script>
 <style>
@@ -691,7 +691,7 @@
       const counts = L => { const up = L.filter(r => r.nw > r.old).length; return {up, down: L.length - up}; };
       // มือถือ: แถวตารางจัดเป็น 2 บรรทัด (ชื่อ | ราคาเดิม → ใหม่ แล้ว รหัส | ผลต่าง) ให้พอดีจอ ไม่ต้องเลื่อนข้าง
       const row = (st, r) => { const d = r.nw - r.old, pct = Math.abs(d) / r.old * 100;
-        return `<tr class="border-t max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-baseline max-sm:gap-x-3 max-sm:px-3 max-sm:py-2"><td class="p-2 pl-3 text-slate-500 text-xs whitespace-nowrap max-sm:order-3 max-sm:p-0">${esc(st==='makro'?r.mk:r.gw)||'-'}</td><td class="p-2 max-sm:order-1 max-sm:p-0 max-sm:break-words">${esc(r.name)}${pct > 50 ? ' <span class="ml-1 max-sm:inline-block max-sm:whitespace-nowrap max-sm:ml-0 rounded bg-amber-100 px-1.5 text-xs text-amber-800" title="ราคาเปลี่ยนเกิน 50% อาจเป็นการเปลี่ยนขนาด/หน่วย หรือรหัสผิดใน Excel">' + ICO['⚠️'] + 'ตรวจสอบ</span>' : ''}</td><td class="p-2 whitespace-nowrap max-sm:order-2 max-sm:p-0 max-sm:text-right"><span class="max-sm:text-slate-500">${money(r.old)} →</span> <b>${money(r.nw)}</b></td><td class="p-2 whitespace-nowrap max-sm:order-4 max-sm:p-0 max-sm:text-right max-sm:text-xs ${d>0?'text-red-600':'text-emerald-600'}">${d>0?'▲ <span class="max-sm:sr-only">แพงขึ้น</span>':'▼ <span class="max-sm:sr-only">ถูกลง</span>'} ${r3(Math.abs(d)).toLocaleString('th-TH')} บาท</td></tr>`; };
+        return `<tr class="border-t max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-baseline max-sm:gap-x-3 max-sm:px-3 max-sm:py-2"><td class="p-2 pl-3 text-slate-500 text-xs whitespace-nowrap max-sm:order-3 max-sm:p-0">${esc(st==='makro'?r.mk:r.gw)||'-'}</td><td class="p-2 max-sm:order-1 max-sm:p-0 max-sm:break-words">${esc(r.name)}${pct > 50 ? ' <span class="ml-1 max-sm:inline-block max-sm:whitespace-nowrap max-sm:ml-0 rounded bg-amber-100 px-1.5 text-xs text-amber-800" title="ราคาเปลี่ยนเกิน 50% อาจเป็นการเปลี่ยนขนาด/หน่วย หรือรหัสผิดใน Excel">' + ICO['⚠️'] + 'ตรวจสอบ</span>' : ''}</td><td class="p-2 whitespace-nowrap max-sm:order-2 max-sm:p-0 max-sm:text-right"><span class="max-sm:text-slate-500">${money(r.old)} →</span> <b>${money(r.nw)}</b></td><td class="p-2 whitespace-nowrap max-sm:order-4 max-sm:p-0 max-sm:text-right max-sm:text-xs ${d>0?'text-red-600':'text-emerald-600'}">${d>0?'▲ แพงขึ้น':'▼ ถูกลง'} ${r3(Math.abs(d)).toLocaleString('th-TH')} บาท</td></tr>`; };
       const box = ([st, label, colour], L) => { if (!L.length) return ''; const c = counts(L);
         return `<article class="overflow-hidden rounded-xl border max-sm:rounded-none max-sm:border-x-0 max-sm:border-b-0 ${colour.split(' ').pop()}">
           <header class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 font-semibold ${colour}"><span>${label} <span class="font-normal text-sm">· ${L.length} รายการ</span></span><span class="text-sm font-normal max-sm:text-xs"><span class="text-red-600">▲ แพงขึ้น ${c.up}</span> · <span class="text-emerald-600">▼ ถูกลง ${c.down}</span></span></header>
