@@ -92,6 +92,7 @@ require('http').createServer(async (q, r) => {
   const status = t => page.waitForFunction(t => (document.querySelector('#fileStatus')?.textContent || '').includes(t), t, { timeout: 8000 }).then(() => true, () => false);
   const recheck = () => page.evaluate(() => window.dispatchEvent(new Event('focus')));   // เหมือนสลับกลับมาที่แท็บ = เช็กไฟล์ทันที
   const row = n => page.$$eval('#tbody tr', (rs, n) => (rs.find(x => x.textContent.includes(n)) || {}).textContent || '', n);
+  const openCart = async () => { if (!(await page.$('body.cart-open'))) await page.click('#cartBtn'); };   // ตะกร้าเปิดจากแถบล่าง
   const enter = async () => { await page.fill('input[type=password]', mfPw); await page.click('button'); };
   let mfPw = ENV.SITE_PASSWORD;
   await page.goto(BASE); await enter();
@@ -99,7 +100,7 @@ require('http').createServer(async (q, r) => {
   ok((await txt('#count')) === 'แสดง 6 จาก 6 รายการ', 'ตารางมี 6 รายการ', await txt('#count'));
   ok((await row('น้ำมันพืช')).includes('Makro ถูกกว่า ฿5.00'), 'เทียบราคาถูกต้อง');
   ok((await txt('#connectBtn')) === 'โหลดจาก Teams' && await page.$eval('#pickBtn', e => e.classList.contains('hidden')), 'ปุ่มเป็น "โหลดจาก Teams" ไม่มีปุ่มล็อกอิน/เลือกไฟล์', await txt('#connectBtn'));
-  ok(!(await txt('body > div')).includes('Microsoft'), 'ไม่มีข้อความให้ล็อกอิน Microsoft');
+  ok(!(await page.evaluate(() => document.body.innerText)).includes('Microsoft'), 'ไม่มีข้อความให้ล็อกอิน Microsoft');
   ok(outside.length === 0, 'หน้าเว็บไม่คุยกับที่อื่นนอกจากเซิร์ฟเวอร์นี้', outside);
   await page.click('#tbody [data-act=order][data-id="M1001"]'); await page.click('#tbody [data-act=order][data-id="M1002"]');
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
@@ -108,7 +109,7 @@ require('http').createServer(async (q, r) => {
   let n = ms.calls.filter(c => c.host === 'dl.example').length; await recheck(); await page.waitForTimeout(500);
   ok(ms.calls.filter(c => c.host === 'dl.example').length === n, 'ไฟล์ไม่เปลี่ยน: ไม่ดาวน์โหลดซ้ำ');
   ms.file = V2; ms.tag = 't2'; ms.mod = '2026-12-08T03:00:00Z';
-  await page.focus('input[data-qty="M1001"]'); await recheck(); await page.waitForTimeout(500);
+  await openCart(); await page.focus('input[data-qty="M1001"]'); await recheck(); await page.waitForTimeout(500);
   ok((await row('น้ำตาลทราย')) !== '', 'กำลังพิมพ์จำนวน: ยังไม่วาดหน้าใหม่ทับ');
   await page.evaluate(() => document.activeElement.blur()); await recheck();
   ok(await page.waitForFunction(() => document.querySelector('#cartGrid').textContent.includes('ไม่มีในไฟล์ Excel'), null, { timeout: 8000 }).then(() => true, () => false), 'ราคาอัปเดตเอง ตะกร้ายังอยู่');
@@ -139,16 +140,16 @@ require('http').createServer(async (q, r) => {
   const tab2 = await ctx.newPage(); await tab2.goto(BASE); await tab2.waitForFunction(() => (document.querySelector('#fileStatus')?.textContent || '').includes('เชื่อมกับ'));
   const qty = (pg, id) => pg.$eval(`input[data-qty="${id}"]`, e => e.value).catch(() => null);
   await tab2.click('#tbody [data-act=order][data-id="M1003"]'); await page.waitForTimeout(200);
-  await page.click('[data-act=inc][data-id="M1001"]'); await page.waitForTimeout(200);
+  await openCart(); await page.click('[data-act=inc][data-id="M1001"]'); await page.waitForTimeout(200);
   ok(await qty(page, 'M1003') === '1' && await qty(tab2, 'M1001') === '2', 'แอปกับแท็บเว็บเปิดพร้อมกัน: ตะกร้าไม่ทับกัน');
-  await page.focus('input[data-qty="M1001"]'); await page.keyboard.press('Control+A'); await page.keyboard.type('7');
+  await openCart(); await page.focus('input[data-qty="M1001"]'); await page.keyboard.press('Control+A'); await page.keyboard.type('7');
   ms.file = V2; ms.tag = 't5'; ms.mod = '2026-12-10T03:00:00Z';
   await tab2.evaluate(() => window.dispatchEvent(new Event('focus'))); await tab2.waitForFunction(() => document.querySelector('#cartGrid').textContent.includes('ไม่มีในไฟล์ Excel'));
   ok(await qty(page, 'M1001') === '7', 'อีกหน้าต่างได้ราคาใหม่ระหว่างพิมพ์จำนวน: เลขที่พิมพ์ไม่หาย');
   await page.keyboard.press('Tab'); await page.waitForTimeout(200);
   ok(await qty(tab2, 'M1001') === '7', 'พิมพ์เสร็จ: จำนวนไปถึงอีกหน้าต่าง');
   ms.file = V1; ms.tag = 't6'; ms.mod = '2026-12-11T03:00:00Z';
-  await tab2.click('[data-act=del][data-id="M1003"]'); await tab2.close();
+  if (!(await tab2.$('body.cart-open'))) await tab2.click('#cartBtn'); await tab2.click('[data-act=del][data-id="M1003"]'); await tab2.close();
   await recheck(); await page.waitForFunction(() => !document.querySelector('#cartGrid').textContent.includes('ไม่มีในไฟล์ Excel'));
   // เน็ตช้า: หน่วงคำขอจาก service worker ผ่านตัวกลาง
   slow = 9000; let t0 = Date.now();
