@@ -86,7 +86,7 @@ async function login(request, env){
   return go('/', `${COOKIE}=${v}; Path=/; Max-Age=${SESSION_DAYS * 86400}; ${COOKIE_OPT}`);
 }
 function loginPage(err){
-  return `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>เทียบราคา Makro / GoWholesale</title>
+  return `<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>เทียบราคา M/W</title>
 <style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f1f5f9;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#0f172a}
 form{background:#fff;padding:28px;border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,.08);width:min(320px,88vw)}h1{font-size:18px;margin:0 0 16px}
 input{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;font-size:16px}button{margin-top:12px;width:100%;padding:10px;border:0;border-radius:10px;background:#0f172a;color:#fff;font-size:16px;cursor:pointer}
