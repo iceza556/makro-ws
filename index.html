@@ -470,7 +470,7 @@
       html[it.store] += `<div class="p-3 text-sm space-y-2">
         <div class="flex justify-between gap-2"><div><span class="text-slate-400">${esc(codes(p).join(' · '))}</span> <b>${esc(p.name)}</b><div class="text-slate-500">${esc([p.brand, p.spec].filter(Boolean).join(' · '))} · ${sub}</div></div><b>${unit != null ? money(unit*it.qty) : ''}</b></div>
         <div class="flex items-center gap-1.5 lg:gap-2">
-          <button data-act="dec" data-id="${esc(p.id)}" class="w-8 h-8 border rounded-lg">−</button>
+          <button data-act="dec" data-id="${esc(p.id)}" ${it.qty <= 1 ? 'disabled' : ''} class="w-8 h-8 border rounded-lg disabled:opacity-40 disabled:cursor-not-allowed">−</button>
           <input type="number" step="any" min="0" value="${it.qty}" data-qty="${esc(p.id)}" class="w-14 lg:w-20 text-center border rounded-lg py-1">
           <button data-act="inc" data-id="${esc(p.id)}" class="w-8 h-8 border rounded-lg">+</button>
           <span class="text-slate-500 truncate">${unitTxt(p)}</span>
@@ -931,7 +931,7 @@
       case 'reload': check(true); break;
       case 'order': addToCart(id); break;
       case 'inc': if (it){ it.qty = r3(it.qty + 1); save(); renderCart(); } break;
-      case 'dec': if (it){ it.qty = r3(it.qty - 1); if (it.qty <= 0) S.carts[S.branch] = cart().filter(i => i !== it); save(); renderCart(); } break;
+      case 'dec': if (it && it.qty > 1){ it.qty = r3(Math.max(1, it.qty - 1)); save(); renderCart(); } break;   // หยุดที่ 1 ไม่ลบสินค้าเอง (เอาออกใช้ปุ่ม "ลบ") กันนิ้วกดซ้ำพลาด
       case 'swap': if (it){ it.store = it.store==='makro' ? 'ws' : 'makro'; save(); renderCart(); } break;
       case 'del': if (it){ S.carts[S.branch] = cart().filter(i => i !== it); save(); renderCart(); } break;
       case 'delMissing': S.carts[S.branch] = cart().filter(i => !(i.id === id && !live(i))); save(); renderCart(); break;   // แถวสีเทา = ไม่มีในข้อมูลตอนนี้ (รวมตอนข้อมูลยังไม่โหลด)
@@ -952,7 +952,7 @@
   document.addEventListener('toggle', e => { const k = e.target && e.target.dataset && e.target.dataset.round; if (k == null || !openRounds) return; e.target.open ? openRounds.add(k) : openRounds.delete(k); }, true);
   document.addEventListener('change', e => {
     if (e.target.dataset.qty){ const it = cart().find(i => !i.missing && i.id === e.target.dataset.qty), v = parseFloat(e.target.value);
-      if (it){ if (isNaN(v)) return renderCart(); const q = r3(v); if (q > 0) it.qty = q; else S.carts[S.branch] = cart().filter(i => i !== it); save(); renderCart(); } }
+      if (it){ const q = r3(v); if (isNaN(v) || !(q > 0)) return renderCart(); it.qty = q; save(); renderCart(); } }   // พิมพ์ 0/ติดลบ/ว่าง = เด้งกลับเป็นจำนวนเดิม ไม่ลบสินค้า
   });
   $('#smart').addEventListener('input', () => { active = 0; renderSmart(); });
   $('#smart').addEventListener('keydown', e => {
