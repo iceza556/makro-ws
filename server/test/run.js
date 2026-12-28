@@ -177,6 +177,26 @@ require('http').createServer(async (q, r) => {
   ok(await pair() === '3/3' && await p3.evaluate(() => !!document.querySelector('meta[name="mw-server"]')), 'ไม่มีเน็ต: เปิดคู่ใหม่จากสำเนา และยังเป็นโหมดเซิร์ฟเวอร์', await pair());
   rel = 0; await ctx3.close();
 
+  section('6d. รหัสสินค้าใน Excel เลื่อน (PR 12): ของในตะกร้ายังเป็นสินค้าเดิม');
+  const XLSX = require('../../vendor/xlsx.full.min.js');
+  const edit = f => { const wb = XLSX.read(V1), ws = wb.Sheets['1.12.69']; f(ws); return Buffer.from(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' })); };   // แถว 3 = น้ำมันพืช แถว 4 = น้ำตาลทราย
+  const cart = () => page.$$eval('#cartGrid input[data-qty]', xs => xs.map(x => { let e = x; while (!e.querySelector('b')) e = e.parentElement; return e.querySelector('b').textContent.trim() + ' x' + x.value; }).sort().join(', '));
+  let ver = 0; const push = async file => { ms.file = file; ms.tag = 'p' + ++ver; ms.mod = `2026-12-12T0${ver}:00:00Z`; await recheck();
+    await page.waitForFunction(m => JSON.parse(localStorage.getItem('makroWs.v3')).file.mod === Date.parse(m), ms.mod, { timeout: 8000 }); };
+  const before = await cart();
+  await push(edit(ws => { for (const c of ['B', 'C']) [ws[c + 3], ws[c + 4]] = [ws[c + 4], ws[c + 3]]; }));
+  ok(before.includes('น้ำมันพืช') && before.includes('น้ำตาลทราย') && await cart() === before, 'รหัสสองสินค้าสลับกัน: ชื่อและจำนวนในตะกร้าเหมือนเดิม', [before, await cart()]);
+  await push(edit(ws => { for (const c of ['B', 'C']) ws[c + 4] = ws[c + 3]; ws.D3 = { t: 's', v: 'น้ำมันรุ่นใหม่' }; ws.B3 = { t: 'n', v: 1999 }; ws.C3 = { t: 'n', v: 2999 }; }));
+  const gone = await txt('#cartGrid');
+  ok(gone.includes('ไม่มีในไฟล์ Excel') && gone.includes('น้ำมันพืช') && gone.includes('น้ำตาลทราย') && !gone.includes('น้ำมันรุ่นใหม่'), 'สินค้าหายและรหัสไปอยู่กับสินค้าอื่น: เป็นสีเทา ไม่กลายเป็นสินค้าอื่น', gone);
+  await push(V1); ok(await cart() === before, 'ไฟล์กลับมาปกติ: ตะกร้ากลับมาครบ', await cart());
+
+  section('6e. รหัสผ่านหมดอายุ: ทำงานเหมือนเดิมหลังแก้การล็อกอิน Microsoft (PR 12)');
+  for (const i of [1, 2]){ await ctx.clearCookies(); await page.goto(BASE + (i === 2 ? 'index.html' : ''));
+    ok(!!(await page.waitForSelector('input[type=password]', { timeout: 8000 }).catch(() => null)), `หมดอายุครั้งที่ ${i}: ไปหน้าใส่รหัสผ่าน`);
+    await enter(); ok(await status('เชื่อมกับ'), `ใส่รหัสครั้งที่ ${i}: ใช้ต่อได้`); }
+  ok(await page.evaluate(() => sessionStorage.getItem('makroWs.odTried')) === null, 'ค่า odTried ของการล็อกอิน Microsoft ไม่ถูกตั้งในโหมดเซิร์ฟเวอร์');
+
   section('7. เปลี่ยนรหัสผ่านเว็บ');
   mfPw = 'ใหม่'; await mf.setOptions(options({ ...ENV, SITE_PASSWORD: mfPw }));
   await recheck();
