@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="สั่งซื้อ M/W">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link href="vendor/tailwind.css?v=b9844baa" rel="stylesheet">
+<link href="vendor/tailwind.css?v=f1f3fc33" rel="stylesheet">
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="vendor/msal-browser.min.js"></script>
 <style>
@@ -691,7 +691,7 @@
       const counts = L => { const up = L.filter(r => r.nw > r.old).length; return {up, down: L.length - up}; };
       // มือถือ: แถวตารางจัดเป็น 2 บรรทัด (ชื่อ | ราคาเดิม → ใหม่ แล้ว รหัส | ผลต่าง) ให้พอดีจอ ไม่ต้องเลื่อนข้าง
       const row = (st, r) => { const d = r.nw - r.old, pct = Math.abs(d) / r.old * 100;
-        return `<tr class="border-t max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-baseline max-sm:gap-x-3 max-sm:px-3 max-sm:py-2"><td class="p-2 pl-3 text-slate-500 text-xs whitespace-nowrap max-sm:order-3 max-sm:p-0">${esc(st==='makro'?r.mk:r.gw)||'-'}</td><td class="p-2 max-sm:order-1 max-sm:p-0 max-sm:break-words">${esc(r.name)}${pct > 50 ? ' <span class="ml-1 max-sm:inline-block max-sm:whitespace-nowrap max-sm:ml-0 rounded bg-amber-100 px-1.5 text-xs text-amber-800" title="ราคาเปลี่ยนเกิน 50% อาจเป็นการเปลี่ยนขนาด/หน่วย หรือรหัสผิดใน Excel">' + ICO['⚠️'] + 'ตรวจสอบ</span>' : ''}</td><td class="p-2 whitespace-nowrap max-sm:order-2 max-sm:p-0 max-sm:text-right"><span class="max-sm:text-slate-500">${money(r.old)} →</span> <b>${money(r.nw)}</b></td><td class="p-2 whitespace-nowrap max-sm:order-4 max-sm:p-0 max-sm:text-right max-sm:text-xs ${d>0?'text-red-600':'text-emerald-600'}">${d>0?'▲ แพงขึ้น':'▼ ถูกลง'} ${r3(Math.abs(d)).toLocaleString('th-TH')} บาท</td></tr>`; };
+        return `<tr class="border-t max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-baseline max-sm:gap-x-3 max-sm:px-3 max-sm:py-2"><td class="p-2 pl-3 text-slate-500 text-xs whitespace-nowrap max-sm:order-3 max-sm:p-0">${esc(st==='makro'?r.mk:r.gw)||'-'}</td><td class="p-2 max-sm:order-1 max-sm:p-0 max-sm:break-words">${esc(r.name)}${pct > 50 ? ' <span class="ml-1 max-sm:inline-block max-sm:whitespace-nowrap max-sm:ml-0 rounded bg-amber-100 px-1.5 text-xs text-amber-800" title="ราคาเปลี่ยนเกิน 50% อาจเป็นการเปลี่ยนขนาด/หน่วย หรือรหัสผิดใน Excel">' + ICO['⚠️'] + 'ตรวจสอบ</span>' : ''}</td><td class="p-2 whitespace-nowrap max-sm:order-2 max-sm:p-0 max-sm:text-right"><span class="max-sm:text-slate-500">${money(r.old)} →</span> <b>${money(r.nw)}</b></td><td class="p-2 whitespace-nowrap max-sm:order-4 max-sm:p-0 max-sm:text-right ${d>0?'text-red-600':'text-emerald-600'}">${d>0?'▲ แพงขึ้น':'▼ ถูกลง'} ${r3(Math.abs(d)).toLocaleString('th-TH')} บาท</td></tr>`; };
       const box = ([st, label, colour], L) => { if (!L.length) return ''; const c = counts(L);
         return `<article class="overflow-hidden rounded-xl border max-sm:rounded-none max-sm:border-x-0 max-sm:border-b-0 ${colour.split(' ').pop()}">
           <header class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 font-semibold ${colour}"><span>${label} <span class="font-normal text-sm">· ${L.length} รายการ</span></span><span class="text-sm font-normal max-sm:text-xs"><span class="text-red-600">▲ แพงขึ้น ${c.up}</span> · <span class="text-emerald-600">▼ ถูกลง ${c.down}</span></span></header>
@@ -699,16 +699,16 @@
         </article>`; };
       body.innerHTML = ordered.length ? rounds.map(rd => {
         const R = ordered.filter(r => r.from + '|' + r.t === rd.key), open = openRounds.has(rd.key);
-        // ป้ายสรุปต่อร้าน: ชื่อร้าน + ขึ้น/ลง (เลข 0 สีจาง) กว้างเท่ากันทุกแถวให้คอลัมน์ตรงกัน
+        // ป้ายสรุปต่อร้าน: ชื่อร้าน + ขึ้น/ลง (เลข 0 สีจาง) จอคอมกว้างเท่ากันทุกแถวให้คอลัมน์ตรงกัน
         const num = (n, cls) => `<b class="${n ? cls : 'text-slate-300'}">${n}</b>`;
         const mini = ([st, label, colour]) => { const L = R.filter(r => r.store === st);
           // ร้านนี้ไม่มีราคาเปลี่ยนในรอบนี้: แสดงป้ายจางแทนช่องว่าง
-          if (!L.length) return `<span class="inline-flex sm:w-48 items-center justify-between gap-3 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-400"><span class="font-semibold">${label.split(' ').slice(1).join(' ')}</span><span>ราคาไม่เปลี่ยน</span></span>`;
+          if (!L.length) return `<span class="inline-flex lg:w-60 items-center justify-between gap-3 whitespace-nowrap rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-400"><span class="font-semibold">${label.split(' ').slice(1).join(' ')}</span><span>ราคาไม่เปลี่ยน</span></span>`;
           // มือถือ: ตอนกางรอบอยู่ซ่อนป้ายนี้ เพราะหัวกล่องของร้านบอกจำนวนเดียวกันแล้ว
           const c = counts(L), [bg, , bd] = colour.split(' ');
-          return `<span class="inline-flex max-sm:group-open:hidden sm:w-48 items-center justify-between gap-3 whitespace-nowrap rounded-lg border ${bd} ${bg} px-2.5 py-1">
+          return `<span class="inline-flex max-sm:group-open:hidden lg:w-60 items-center justify-between gap-3 whitespace-nowrap rounded-lg border ${bd} ${bg} px-2.5 py-1">
             <span class="font-semibold ${colour.split(' ')[1]}">${label.split(' ').slice(1).join(' ')}</span>
-            <span>ขึ้น ${num(c.up, 'text-red-600')} · ลง ${num(c.down, 'text-emerald-600')}</span></span>`; };
+            <span>แพงขึ้น ${num(c.up, 'text-red-600')} · ถูกลง ${num(c.down, 'text-emerald-600')}</span></span>`; };
         return `<details data-round="${esc(rd.key)}" class="group rounded-xl border border-slate-200 max-sm:overflow-hidden" ${open ? 'open' : ''}>
           <summary class="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2.5 hover:bg-slate-50">
             <span class="flex items-baseline gap-2"><span class="inline-block self-center text-slate-400 transition-transform group-open:rotate-90"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="m9 6 6 6-6 6"/></svg></span><span class="font-semibold">${fmtRange(rd.from, rd.t)}</span><span class="text-sm text-slate-500">${R.length} รายการ</span></span>
