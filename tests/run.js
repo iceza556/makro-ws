@@ -8,7 +8,7 @@ const V1 = path.join(HERE, 'data', 'prices-v1.xlsx'), V2 = path.join(HERE, 'data
 const MAIN_LINK = 'https://absolutian.sharepoint.com/:x:/s/3sOffice-DepartmentofFlame/cQpJ1iIjBFqmQJHM4qLNzrqHEgUCOSXKtRG8NDNTrdTb67G28Q';
 
 // ---------- static server (เสิร์ฟที่ /makro-ws/ เหมือน GitHub Pages) ----------
-const types = {'.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css'};
+const types = {'.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css', '.webmanifest':'application/manifest+json', '.png':'image/png'};
 const server = http.createServer((q, r) => {
   let p = decodeURIComponent(q.url.split('?')[0]).replace(/^\/makro-ws/, ''); if (p.endsWith('/')) p += 'index.html';
   const f = path.join(ROOT, p);
@@ -27,7 +27,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   async function newPage(opts = {}){
     const ctx = await browser.newContext({ viewport: opts.viewport || {width: 1280, height: 900}, isMobile: !!opts.mobile, hasTouch: !!opts.mobile,
-      permissions: ['clipboard-read', 'clipboard-write'] });
+      permissions: ['clipboard-read', 'clipboard-write'], serviceWorkers: opts.sw ? 'allow' : 'block', ...(opts.ua ? { userAgent: opts.ua } : {}) });   // service worker ปิดไว้ ยกเว้นข้อทดสอบแอป (ให้ Graph/MSAL ปลอมดักคำขอได้แน่นอน)
     const page = await ctx.newPage();
     page.errors = [];
     page.on('pageerror', e => page.errors.push(String(e)));
@@ -407,6 +407,40 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await page.goto(BASE); await page.waitForLoadState('networkidle'); await sleep(500);
   ok((await txt(page, '#connectBtn')).includes('เข้าสู่ระบบ Microsoft'), 'MSAL จริง: ปุ่มเข้าสู่ระบบ Microsoft', await txt(page, '#connectBtn'));
   ok(page.errors.length === 0, 'MSAL จริง: ไม่มี JavaScript error', page.errors);
+  await page.ctx.close();
+
+  section('20. ติดตั้งเป็นแอป (PWA) + เปิดตอนไม่มีเน็ต');
+  page = await newPage({ sw: true });
+  await go(page, BASE + '#local');
+  const man = await page.evaluate(async () => { const l = document.querySelector('link[rel=manifest]'); const r = await fetch(l.href); return { ct: r.headers.get('content-type'), j: await r.json() }; });
+  ok(man.j.display === 'standalone' && man.j.start_url === './' && man.j.short_name, 'manifest: เปิดเป็นหน้าต่างแอป, ชื่อแอป, หน้าเริ่ม', man.j);
+  const icons = await page.evaluate(async list => Promise.all(list.map(async i => { const im = new Image(); im.src = new URL(i.src, location.href); await im.decode().catch(() => {}); return [i.sizes, im.naturalWidth + 'x' + im.naturalHeight]; })), [...man.j.icons, { src: 'icons/apple-touch-icon.png', sizes: '180x180' }]);
+  ok(icons.every(([want, got]) => want === got), 'ไอคอนทุกขนาดโหลดได้และขนาดตรง', icons);
+  ok(man.j.icons.some(i => i.purpose === 'maskable'), 'มีไอคอนแบบ maskable สำหรับ Android');
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload(); await page.waitForLoadState('networkidle');
+  ok(await page.evaluate(() => !!navigator.serviceWorker.controller), 'service worker ทำงานและคุมหน้าเว็บแล้ว');
+  ok(!(await visible(page, '#installBtn')), 'คอมที่เบราว์เซอร์ยังไม่พร้อมติดตั้ง: ซ่อนปุ่มติดตั้งแอป');
+  await page.evaluate(() => { const e = new Event('beforeinstallprompt', { cancelable: true }); e.prompt = () => { window.__prompted = 1; }; e.userChoice = Promise.resolve({ outcome: 'accepted' }); window.dispatchEvent(e); });
+  ok(await visible(page, '#installBtn'), 'เบราว์เซอร์พร้อมติดตั้ง: ปุ่ม "ติดตั้งแอป" ขึ้น');
+  await page.click('#installBtn'); await sleep(200);
+  ok(await page.evaluate(() => window.__prompted === 1), 'กดปุ่ม: เปิดหน้าต่างติดตั้งของเบราว์เซอร์');
+  ok(!(await visible(page, '#installBtn')), 'กดติดตั้งแล้ว: ซ่อนปุ่ม');
+  await page.setInputFiles('#fileInput', V1); await sleep(300);
+  await page.click('#tbody [data-act=order][data-id="M1001"]');
+  await page.ctx.setOffline(true);
+  await page.reload(); await page.waitForLoadState('domcontentloaded'); await sleep(800);
+  ok(((await txt(page, 'h1')) || '').includes('สั่งซื้อ'), 'ไม่มีเน็ต: เปิดแอปได้');
+  ok((await txt(page, '#count')) === 'แสดง 6 จาก 6 รายการ', 'ไม่มีเน็ต: ยังเห็นราคาที่โหลดไว้', await txt(page, '#count'));
+  ok((await cartNames(page, '#cartMakro')).includes('น้ำมันพืช'), 'ไม่มีเน็ต: ตะกร้ายังอยู่');
+  await page.ctx.setOffline(false);
+  ok(page.errors.filter(e => !/ERR_INTERNET_DISCONNECTED/.test(e)).length === 0, 'ไม่มี JavaScript error', page.errors);
+  await page.ctx.close();
+  page = await newPage({ ua: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1', viewport: { width: 390, height: 844 }, mobile: true });
+  await go(page, BASE + '#local');
+  ok(await visible(page, '#installBtn'), 'iPhone: ปุ่ม "ติดตั้งแอป" ขึ้น');
+  await page.tap('#installBtn'); await sleep(200);
+  ok((await txt(page, '#toast')).includes('เพิ่มไปยังหน้าจอโฮม'), 'iPhone: กดแล้วบอกวิธีเพิ่มไปหน้าจอโฮม', await txt(page, '#toast'));
   await page.ctx.close();
 
   await browser.close(); server.close();

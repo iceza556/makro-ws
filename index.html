@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ระบบสั่งซื้อและเทียบราคา Makro vs GoWholesale</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23d97706'/%3E%3Cpath d='M21 27L28 13M43 27L36 13' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3Crect x='9' y='25' width='46' height='7' rx='3' fill='white'/%3E%3Cpath d='M13 34H51L47 52Q46.5 55 43.5 55H20.5Q17.5 55 17 52Z' fill='white'/%3E%3Cpath d='M24 38V50M32 38V50M40 38V50' stroke='%23d97706' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<!-- ติดตั้งเป็นแอปได้ (PWA): ชื่อ/ไอคอน/สีของแอป อยู่ใน manifest.webmanifest -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#d97706">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="สั่งซื้อ M/W">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link href="vendor/tailwind.css" rel="stylesheet">
 <script src="vendor/xlsx.full.min.js"></script>
@@ -27,6 +34,7 @@
         <p id="today" class="text-sm text-slate-500"></p>
       </div>
       <div class="flex flex-wrap gap-2 items-center">
+        <button data-act="install" id="installBtn" class="hidden rounded-lg border border-slate-300 bg-white px-3 py-2 hover:bg-slate-50">📲 ติดตั้งแอป</button>
         <select id="branch" class="border border-slate-300 rounded-lg px-3 py-2 bg-white">
           <option>สาขา หัวลำโพง</option><option>สาขา ตลิ่งชัน</option>
         </select>
@@ -424,7 +432,7 @@
   // แถบเลิกทำแยกจาก toast ปกติ (คนละ element คนละ timer) จึงไม่ถูกข้อความอื่นทับ
   function hideUndo(){ clearTimeout(hideUndo.t); $('#undoBar').classList.add('hidden'); undoData = null; }
   function undoToast(br, items, msg){ const t=$('#undoBar'); undoData = {br, items}; t.innerHTML = esc(msg || 'คัดลอกแล้ว') + ' <button data-act="undoClear" class="ml-3 font-semibold text-emerald-300 underline">ยกเลิก</button>'; t.classList.remove('hidden'); clearTimeout(hideUndo.t); hideUndo.t=setTimeout(hideUndo, 5000); }
-  function toast(m){ const t=$('#toast'); setIco(t, m); t.classList.remove('hidden'); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.add('hidden'),2200); }
+  function toast(m, ms){ const t=$('#toast'); setIco(t, m); t.classList.remove('hidden'); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.add('hidden'), ms || 2200); }
 
   // ================= header =================
   function renderHeader(){
@@ -978,6 +986,8 @@
       case 'toggleHist': histOpen = !histOpen; renderHistory(); break;
       case 'goHist': histOpen = true; renderHistory(); $('#histSec').scrollIntoView({behavior:'smooth'}); break;
       case 'toTop': window.scrollTo({top:0, behavior:'smooth'}); break;
+      case 'install': if (installEvt){ const ev = installEvt; installEvt = null; ev.prompt(); Promise.resolve(ev.userChoice).catch(() => {}).then(showInstall); }   // Android / Chrome / Edge: เปิดหน้าต่างติดตั้งของเบราว์เซอร์
+        else if (isIOS) toast('ติดตั้งบน iPhone/iPad: เปิดหน้านี้ใน Safari กดปุ่มแชร์ (สี่เหลี่ยมมีลูกศรชี้ขึ้น) แล้วเลือก "เพิ่มไปยังหน้าจอโฮม"', 10000); break;
       case 'odReset': try { const s = JSON.parse(localStorage.getItem('makroWs.od') || '{}'); delete s.f; localStorage.setItem('makroWs.od', JSON.stringify(s)); } catch(e){} location.reload(); break;   // ลบลิงก์พิเศษ แล้วโหลดหน้าใหม่ด้วยไฟล์หลัก
       case 'copyLine': { const t = lineText(); if (t){ const br = S.branch;   // จำสาขาตอนกด เผื่อเปลี่ยนสาขาระหว่างคัดลอก
         copy(t, () => { const all = S.carts[br] || [], sent = all.filter(live); S.carts[br] = all.filter(i => !live(i)); save(); renderCart(); undoToast(br, sent); }); }   // ล้างเฉพาะที่ส่งไป รายการสีเทาเก็บไว้
@@ -1003,6 +1013,18 @@
   $('#tblSearch').addEventListener('input', renderTable);
   $('#oSearch').addEventListener('input', renderOther);
   $('#branch').addEventListener('change', e => { S.branch = e.target.value; save(); renderCart(); });
+
+  // ================= ติดตั้งเป็นแอป (PWA) =================
+  // ปุ่ม "ติดตั้งแอป" แสดงเมื่อเบราว์เซอร์พร้อมให้ติดตั้ง (Android/Chrome/Edge) หรือเป็น iPhone/iPad (บอกวิธีเพิ่มไปหน้าจอโฮม) และซ่อนเมื่อเปิดจากแอปที่ติดตั้งแล้ว
+  var installEvt = null;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const standalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  function showInstall(){ $('#installBtn').classList.toggle('hidden', standalone() || !(installEvt || isIOS)); }
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; showInstall(); });
+  window.addEventListener('appinstalled', () => { installEvt = null; showInstall(); toast('ติดตั้งแอปแล้ว เปิดจากไอคอน "สั่งซื้อ M/W" ได้เลย', 5000); });
+  showInstall();
+  // ตัวช่วยเปิดแอปตอนไม่มีเน็ต (sw.js) ใช้ได้เฉพาะ https หรือเครื่องตัวเอง
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 
   window.__wm = { parseWorkbook, applyFile };
   renderAll();
