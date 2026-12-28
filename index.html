@@ -155,17 +155,16 @@
     .cnt{display:none}
     .items{width:100%;border-top:1px solid var(--line);border-radius:0 0 11px 11px;overflow:hidden}
     .items h3{padding:7px 14px;background:#f1f5f9;font-size:14px;font-weight:600;color:#334155}
-    .items article{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:14px;border-bottom:1px solid var(--line)}
+    .items article{position:relative;display:grid;gap:12px;padding:14px 74px 14px 14px;border-bottom:1px solid var(--line)}
     .items .nm{font-size:14px;font-weight:600;overflow-wrap:anywhere}
     .items .sub{font-size:12px;color:var(--mut);margin-top:2px}
-    .items .wide{grid-column:1/3}
-    .items .order{grid-area:1/2;width:44px;height:44px;padding:0;font-size:0}
-    .items .order::before{content:"+";font-size:24px;font-weight:400;line-height:1}
-    .items .pr{grid-column:1/3;display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start;font-size:11px;color:var(--mut)}
+    .items .order{position:absolute;top:50%;right:14px;transform:translateY(-50%);width:44px;height:44px;padding:0;font-size:0}
+    .items .order::before{content:"";position:absolute;inset:0;background:linear-gradient(currentColor 0 0) center/16px 2px no-repeat,linear-gradient(currentColor 0 0) center/2px 16px no-repeat}   /* วาดเครื่องหมาย + เอง ให้อยู่กลางวงกลมพอดีทุกฟอนต์ */
+    .items .pr{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start;font-size:11px;color:var(--mut)}
     .items .p{font-size:14px;font-weight:600;line-height:1.5;color:var(--ink);font-variant-numeric:tabular-nums}
     .items .best{background:none}
     .items .best .p{color:var(--best-ink)}
-    .items .best .cheap{display:inline-block;margin-top:3px;padding:1px 9px;border-radius:99px;background:var(--mk-bg);color:var(--mk-ink);font-size:12px}
+    .items .best .cheap{display:inline-block;white-space:nowrap;margin-top:3px;padding:1px 9px;border-radius:99px;background:var(--mk-bg);color:var(--mk-ink);font-size:12px}
     .items .cheap.ws{background:var(--gw-bg);color:var(--gw-ink)}
     #sumBar{inset-inline:8px;bottom:8px;padding:10px 12px;gap:2px 14px}
     #sumBar .acts button{padding:0 9px;height:38px}
