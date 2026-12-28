@@ -373,6 +373,18 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(page.errors.length === 0, 'ไม่มี JavaScript error', page.errors);
   await page.ctx.close();
 
+  section('18b. เปิดด้วยลิงก์ .../index.html: ที่อยู่กลับมาหลังล็อกอินเหมือนลิงก์ปกติ');
+  page = await newPage({ stubMsal: true });
+  await page.goto(BASE); await setCfg(page, { accounts: [] });
+  await go(page, BASE + 'index.html');
+  L = await msalLog(page);
+  ok(L.some(x => x[0] === 'ctor' && x[3] === BASE), 'redirect URI ตัด index.html ออก', L.filter(x => x[0] === 'ctor'));
+  await go(page, BASE + '?x=1');
+  L = await msalLog(page);
+  ok(L.filter(x => x[0] === 'ctor').pop()[3] === BASE, 'ลิงก์ที่มี ?... ต่อท้าย: redirect URI ยังเป็นลิงก์ปกติ', L.filter(x => x[0] === 'ctor'));
+  ok(page.errors.length === 0, 'ไม่มี JavaScript error', page.errors);
+  await page.ctx.close();
+
   section('19. MSAL จริง (ไม่ปลอม): หน้าเปิดได้ ไม่ error');
   page = await newPage();
   await page.goto(BASE); await page.waitForLoadState('networkidle'); await sleep(500);

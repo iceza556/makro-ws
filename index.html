@@ -874,8 +874,9 @@
   }
   async function odInit(){
     if (!odOn()) return false;
+    // ที่อยู่กลับมาหลังล็อกอินต้องตรงกับที่ลงทะเบียนไว้ใน Microsoft Entra: เปิดด้วย .../index.html ก็ใช้ .../ เหมือนกัน ไม่งั้นล็อกอินไม่ผ่าน (AADSTS50011)
     try {
-      odApp = new msal.PublicClientApplication({auth: {clientId: OD.clientId, authority: 'https://login.microsoftonline.com/' + OD.tenant, redirectUri: location.origin + location.pathname}, cache: {cacheLocation: 'localStorage'}});
+      odApp = new msal.PublicClientApplication({auth: {clientId: OD.clientId, authority: 'https://login.microsoftonline.com/' + OD.tenant, redirectUri: location.origin + location.pathname.replace(/index\.html$/i, '')}, cache: {cacheLocation: 'localStorage'}});
       await odApp.initialize();
     } catch(e){   // MSAL เริ่มต้นไม่ได้ (ใช้ไม่ได้จริง): ปิดโหมด Microsoft ในรอบนี้ ปุ่มจะกลายเป็น "เลือกไฟล์ Excel" ไม่ค้างเรียก MSAL ที่พัง
       odApp = null; odAcct = null; OD.clientId = '';
