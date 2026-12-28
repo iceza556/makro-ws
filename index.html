@@ -17,143 +17,281 @@
 <meta name="apple-mobile-web-app-title" content="เทียบราคา M/W">
 <!-- media="print" แล้วค่อยสลับ = ไม่ต้องรอฟอนต์จากเน็ตก่อนแสดงหน้า -->
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-<link href="vendor/tailwind.css?v=cb2c3249" rel="stylesheet">
+<link href="vendor/tailwind.css?v=a14eac35" rel="stylesheet">
 <style>
-  body{font-family:'Sarabun',system-ui,sans-serif;background:#f4f5f7;color:#1f2937}
+  /* ===== หน้าเว็บ: กรอบหัว + ตะกร้า + กรอบรายการสินค้า (สีหลักอยู่บรรทัดถัดไป / สีร้าน: --mk Makro, --gw GoWholesale) ===== */
+  :root{--band:#fff6ea;--band-line:#f9c48b;--soft:#fff0dd;--ink:#1f2937;--mut:#6b7280;--line:#e7e8ea;--pri:#b45309;--pri-ink:#9a4a08;--pri-line:#f3cfa3;--best:#e9f9ef;--best-ink:#047857;--dark:#1f2937;--box:#e2e8f0;--mk:#dc2626;--mk-ink:#b91c1c;--mk-bg:#fef2f2;--gw:#2563eb;--gw-ink:#1d4ed8;--gw-bg:#eff6ff;--side:max(1.25rem,calc(50vw - 34.75rem))}
+  body{font-family:'Sarabun',system-ui,sans-serif;background:#f4f5f7;color:var(--ink);font-size:14px}
   input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
   input[type=number]{-moz-appearance:textfield}
   summary::-webkit-details-marker{display:none}
+  .wrap{max-width:72rem;margin-inline:auto;padding-inline:1.25rem}
+  .card{background:#fff;border:1px solid var(--box);border-radius:12px;margin-top:14px}
+  .btn{height:32px;padding:0 10px;font-size:13px;border-radius:10px;background:#fff;color:var(--ink);white-space:nowrap}
+  .btn:not(.hidden){display:inline-flex;align-items:center}
+  .btn:hover{background:#fff8ef}
+  .btn.flat{background:none;color:var(--mut)}
+  /* กรอบหัว */
+  .topbar{position:relative;z-index:40;display:grid;grid-template-columns:52px minmax(0,1fr) auto auto;align-items:center;gap:0 12px;margin-top:16px;padding:12px 16px;background:var(--band);border:1px solid #fbd9b0;border-top:4px solid var(--band-line);border-radius:12px}
+  .logo{grid-row:1/3;width:52px;height:52px;border-radius:12px}
+  .topbar h1{grid-area:1/2;font-size:22px;font-weight:700;line-height:1.35;white-space:nowrap}
+  .upd{grid-area:2/2;min-width:0;font-size:13px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .upd b{font-weight:500}
+  #branch,.tools{grid-row:1/3}
+  .tools{display:flex;align-items:center;gap:6px}
+  #infoBtn::after{content:"";width:7px;height:7px;border-radius:9px;margin-left:5px;background:#9ca3af}
+  .st-ok #infoBtn::after{background:#10b981}
+  .st-warn #infoBtn::after{background:#f59e0b}
+  .st-err #infoBtn::after{background:#dc2626}
+  .pop{display:none;gap:8px;font-size:13px;color:var(--mut)}
+  .pop #today{color:var(--ink);font-weight:600}
+  .pop .btn{justify-self:start;border:1px solid var(--pri-line)}
+  #menuBtn,#fltBtn{display:none}
+  /* แจ้งสถานะ: ปกติซ่อน (อยู่ในปุ่ม i) แสดงเฉพาะตอนต้องทำอะไรหรือมีปัญหา / กำลังโหลด = ป้ายลอย ไม่ดันหน้า */
+  #alerts{font-size:13px}
+  #alerts .wrap{display:flex;flex-wrap:wrap;gap:0 8px}
+  #alerts span:not(.hidden){padding:7px 12px;border-radius:10px;margin-top:10px}
+  .st-ok #fileStatus{display:none}
+  .busy #fileStatus{position:fixed;z-index:45;top:76px;left:50%;transform:translateX(-50%);max-width:92vw;box-shadow:0 6px 20px #11182726;pointer-events:none}
+  /* แถบค้นหา + ตัวกรอง */
+  .search{display:flex;gap:8px;flex:1 1 50%;min-width:180px}
+  .sbox{position:relative;flex:1;min-width:0}
+  .sbox>svg{position:absolute;left:12px;top:10px;color:var(--mut)}
+  #smart{width:100%;height:36px;padding:0 12px 0 36px;font-size:14px;border:1px solid var(--pri-line);border-radius:10px;background:#fff;outline:none}
+  #smart:focus{border-color:var(--pri);box-shadow:0 0 0 2px var(--soft)}
+  #smartList{position:absolute;top:42px;left:0;width:min(600px,calc(100vw - 3rem));max-height:20rem;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 36px #11182726;z-index:30}
+  #list{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:16px}
+  #mwPane:not(.hidden),#otherSec:not(.hidden){display:contents}
+  #tabs{display:flex;gap:2px;order:-1;width:100%;border-bottom:1px solid var(--line)}
+  #tabs:has(#tabOther.hidden){display:none}
+  #tabs button{height:36px;padding:0 10px;font-size:14px;font-weight:600;color:var(--mut);white-space:nowrap;border-bottom:2px solid transparent}
+  #tabs button.on{color:var(--pri-ink);border-color:var(--pri)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;order:2;width:100%;font-size:13px}
+  .chip{height:32px;padding:0 12px;border:1px solid #cbd5e1;border-radius:99px;color:#4b5563;white-space:nowrap}
+  .chip span{font-size:11px;color:var(--mut)}
+  .chip:hover{background:#fff8ef}
+  .chip.on{border-color:var(--band-line);background:var(--soft);color:var(--pri-ink);font-weight:600}
+  .chip.on span{font-weight:400}
+  #filters{display:flex;order:1;padding:3px;border-radius:10px;background:var(--soft);font-size:13px}
+  #filters button{height:28px;padding:0 10px;border-radius:8px;color:var(--mut);white-space:nowrap}
+  #filters button.on{background:#fff;color:var(--pri-ink);font-weight:600;box-shadow:0 1px 2px #0002}
+  .cnt,.tbl,.items{order:3}
+  .cnt{width:100%;font-size:12px;color:var(--mut)}
+  /* ตาราง */
+  .tbl{width:100%;border:1px solid var(--box);border-radius:12px;overflow:hidden}
+  .tbl table{width:100%;table-layout:fixed}
+  .tbl th{background:#f8fafc;font-size:13px;font-weight:600;color:#475569;text-align:left;padding:9px 12px}
+  .tbl td{padding:8px 12px;overflow-wrap:anywhere}
+  .tbl tr.row{border-top:1px solid #f0f0f1}
+  .tbl tr.row:hover td:not(.best){background:#fffaf3}
+  .tbl .cat{padding:7px 12px;background:#f1f5f9;font-size:13px;font-weight:600;color:#334155}
+  .tbl .num{text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:normal;white-space:nowrap}
+  .tbl .num .p{font-weight:600}
+  .tbl .gap{padding-left:28px}
+  .tbl .act{text-align:right;white-space:nowrap}
+  .best{background:var(--best)}
+  .best .p{color:var(--best-ink)}
+  .shop{display:inline-block;padding:3px 10px;border-radius:99px;background:#f1f5f9;color:#475569;font-size:12px;font-weight:600;white-space:nowrap}
+  .shop.m{background:var(--mk-bg);color:var(--mk-ink)}
+  .shop.w{background:var(--gw-bg);color:var(--gw-ink)}
+  .order{border-radius:99px;background:var(--mk);color:#fff;font-size:14px;font-weight:700;padding:4px 12px;white-space:nowrap}
+  .order.w{background:var(--gw)}
+  .order.o{background:#d97706}
+  @media (hover:hover){.order:hover{filter:brightness(.88)}}
+  /* แถบยอดรวม */
+  #sumBar{position:fixed;z-index:33;inset-inline:var(--side);bottom:12px;padding:10px 16px;border-radius:12px;background:var(--dark);color:#fff;box-shadow:0 8px 24px #11182740;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px}
+  #sumBar button{height:36px;padding:0 14px;border-radius:10px;background:#ffffff24;white-space:nowrap}
+  #sumBar button[data-act=copyLine]{background:var(--pri);font-weight:600}
+  .cheap{display:none}
+  @media (min-width:768px){
+    .topbar .btn:not(.flat){border:1px solid var(--pri-line)}
+    .topbar:has(#pickBtn:not(.hidden)) .tools{grid-area:3/1/4/5;margin-top:10px}   /* ยังไม่เข้าสู่ระบบ: ปุ่มเยอะ ลงแถวใหม่ ไม่เบียดชื่อ */
+  }
+  @media (min-width:768px){.info-open .pop{display:grid;position:absolute;right:16px;top:64px;width:300px;padding:14px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px #1118272b}}
+  @media (min-width:768px) and (max-width:1023px){
+    .upd #roundTxt{display:none}
+    .topbar h1{font-size:clamp(15px,2vw,18px);white-space:normal}
+    .shop{white-space:normal;border-radius:12px}
+    .tbl th,.tbl td{padding-inline:7px}
+    .tbl .gap{padding-left:12px}
+    .order{padding-inline:8px}
+  }
+  /* มือถือ: ข้อมูลน้อยลง เว้นระยะมากขึ้น ปุ่มที่ไม่ค่อยใช้อยู่ในเมนู */
+  @media (max-width:767px){
+    .wrap{padding-inline:12px}
+    .topbar{grid-template-columns:44px auto 1fr 44px;gap:2px 10px;margin-top:10px;padding:10px 8px 10px 12px}
+    .logo{grid-area:1/1/3/2;width:44px;height:44px;border-radius:11px}
+    .topbar h1{grid-area:1/2/2/4;font-size:17px;white-space:normal}
+    #branch{grid-area:2/2/3/3;height:22px;padding:0;background:none;color:var(--mut)}
+    .upd{grid-area:2/3/3/5;font-size:12px}
+    .upd #roundTxt{display:none}
+    #menuBtn{grid-area:1/4/2/5;display:grid;place-items:center;height:44px}
+    .tools{display:none}
+    .need:not(.menu-open) .tools{display:flex;flex-wrap:wrap;grid-area:3/1/4/5;margin-top:10px}
+    .need:not(.menu-open) .tools>:not(#connectBtn):not(#pickBtn){display:none}
+    .need:not(.menu-open) .tools .btn{height:40px;font-size:14px}
+    .menu-open .tools{display:grid;gap:2px;position:absolute;right:8px;top:56px;width:270px;margin:0;padding:8px;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 40px #1118272e}
+    .menu-open .tools>.btn:not(.hidden){display:flex;height:44px;padding:0 10px;font-size:15px;background:none;color:var(--ink)}
+    .menu-open .tools>#infoBtn.btn{display:none}
+    .menu-open .tools>.pop{display:grid;padding:10px;border-top:1px solid var(--line)}
+    .pop .tip{display:none}
+    .busy #fileStatus{top:76px}
+    .search{flex-basis:100%;padding-inline:14px}
+    .sbox>svg{top:14px}
+    #smart{height:44px;padding-left:36px;font-size:16px}
+    #smartList{top:50px;width:100%}
+    #fltBtn{display:grid;place-items:center;width:44px;height:44px;border:1px solid var(--pri-line);border-radius:10px;background:#fff;color:var(--pri-ink)}
+    #list:has(#mwPane.hidden) #fltBtn{display:none}
+    #fltBtn.on{background:var(--pri);color:#fff}
+    #list{gap:0;padding:14px 0 0}
+    #tabs{margin-bottom:14px}
+    #tabs button{flex:1;height:44px}
+    .chips{flex-wrap:nowrap;order:0;padding:12px 14px;gap:6px;overflow-x:auto;scrollbar-width:none}
+    .chip{height:36px;padding:0 13px;font-size:14px}
+    .chip span{display:none}
+    #filters{display:none;width:calc(100% - 28px);margin:0 14px 14px}
+    .flt-open #filters{display:flex}
+    #filters button{flex:1;height:40px;padding:0 4px}
+    .cnt{display:none}
+    .items{width:100%;border-top:1px solid var(--line);border-radius:0 0 11px 11px;overflow:hidden}
+    .items h3{padding:7px 14px;background:#f1f5f9;font-size:14px;font-weight:600;color:#334155}
+    .items article{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:14px;border-bottom:1px solid var(--line)}
+    .items .nm{font-size:14px;font-weight:600;overflow-wrap:anywhere}
+    .items .sub{font-size:12px;color:var(--mut);margin-top:2px}
+    .items .wide{grid-column:1/3}
+    .items .order{grid-area:1/2;width:44px;height:44px;padding:0;font-size:0}
+    .items .order::before{content:"+";font-size:24px;font-weight:400;line-height:1}
+    .items .pr{grid-column:1/3;display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start;font-size:11px;color:var(--mut)}
+    .items .p{font-size:14px;font-weight:600;line-height:1.5;color:var(--ink);font-variant-numeric:tabular-nums}
+    .items .best{background:none}
+    .items .best .p{color:var(--best-ink)}
+    .items .best .cheap{display:inline-block;margin-top:3px;padding:1px 9px;border-radius:99px;background:var(--mk-bg);color:var(--mk-ink);font-size:12px}
+    .items .cheap.ws{background:var(--gw-bg);color:var(--gw-ink)}
+    #sumBar{inset-inline:8px;bottom:8px;padding:10px 12px;gap:2px 14px}
+    #sumBar .acts button{padding:0 9px;height:38px}
+    #sumBar .acts svg{display:none!important}
+  }
+  @media (max-width:345px){.topbar h1{font-size:13px}}
 </style>
 </head>
 <body class="min-h-screen">
-<div class="max-w-6xl mx-auto p-3 sm:p-5 space-y-4">
-
-  <!-- Header -->
-  <header class="bg-orange-50 rounded-xl border border-orange-200 border-t-4 border-t-orange-300 p-4 space-y-3">
-    <div class="flex flex-wrap items-start justify-between gap-3">
-      <div class="flex min-w-0 items-center gap-3 max-sm:w-full">
-        <img src="icons/icon-192.png" alt="" width="192" height="192" class="h-12 w-12 sm:h-14 sm:w-14 shrink-0 rounded-xl">
-        <div class="min-w-0">
-          <h1 class="text-xl sm:text-2xl font-bold">สั่งซื้อและเทียบราคา Makro / GoWholesale</h1>
-          <p id="today" class="text-sm text-slate-500"></p>
-        </div>
-      </div>
-      <div class="flex flex-wrap gap-2 items-center">
-        <button data-act="install" id="installBtn" class="hidden rounded-lg border border-slate-300 bg-white px-3 py-2 hover:bg-slate-50"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-0.125em;margin-right:.35em"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>ติดตั้งแอป</button>
-        <select id="branch" class="border border-slate-300 rounded-lg px-3 py-2 bg-white">
-          <option>สาขา หัวลำโพง</option><option>สาขา ตลิ่งชัน</option>
-        </select>
-      </div>
+<!-- กรอบหัว -->
+<header class="wrap"><div class="topbar">
+  <img src="icons/icon-192.png" alt="" width="192" height="192" class="logo">
+  <h1>สั่งซื้อและเทียบราคา Makro / GoWholesale</h1>
+  <p class="upd"><b id="lastUpdate"></b> <span id="roundTxt"></span></p>
+  <select id="branch" class="btn" aria-label="สาขา"><option>สาขา หัวลำโพง</option><option>สาขา ตลิ่งชัน</option></select>
+  <div class="tools">
+    <button data-act="goHist" class="btn flat">ประวัติราคา</button>
+    <button data-act="connect" id="connectBtn" class="btn">📂 เลือกไฟล์ Excel</button>
+    <button data-act="pick" id="pickBtn" class="hidden btn">📂 เลือกไฟล์ Excel</button>
+    <button data-act="reload" id="reloadBtn" class="hidden btn"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-0.125em;margin-right:.35em"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>โหลดใหม่</button>
+    <input id="fileInput" type="file" accept=".xlsx,.xlsm,.xls" class="hidden">
+    <button data-act="info" id="infoBtn" class="btn flat" aria-label="ข้อมูลเพิ่มเติม" title="ข้อมูลเพิ่มเติม"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.6v.1"/></svg></button>
+    <div class="pop">
+      <p id="today"></p>
+      <p id="statusNote"></p>
+      <p class="tip">ลูกศร ▲▼ เทียบกับรอบก่อนหน้าใน Excel</p>
+      <p class="tip">พิมพ์ชื่อหรือรหัสสินค้าแล้วกด Enter เพื่อเพิ่มลงตะกร้า</p>
+      <button data-act="install" id="installBtn" class="hidden btn"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-0.125em;margin-right:.35em"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>ติดตั้งแอป</button>
     </div>
-    <p class="text-sm text-slate-600"><b id="lastUpdate"></b> <span id="roundTxt" class="text-slate-400"></span> <button data-act="goHist" class="ml-1 whitespace-nowrap text-orange-800 hover:underline">ดูประวัติราคา<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-0.15em;margin-left:.2em"><path d="m6 9 6 6 6-6"/></svg></button></p>
-    <div class="flex flex-wrap items-center gap-2 text-sm">
-      <span id="fileStatus" class="rounded-full px-3 py-1 bg-slate-100 text-slate-600">กำลังโหลด...</span>
-      <span id="odCustom" class="hidden rounded-full px-3 py-1 bg-amber-100 text-amber-800"></span>
-      <button data-act="connect" id="connectBtn" class="rounded-lg border border-orange-200 bg-white px-3 py-1.5 hover:bg-orange-100">📂 เลือกไฟล์ Excel</button>
-      <button data-act="pick" id="pickBtn" class="hidden rounded-lg border border-orange-200 bg-white px-3 py-1.5 hover:bg-orange-100">📂 เลือกไฟล์ Excel</button>
-      <button data-act="reload" id="reloadBtn" class="hidden rounded-lg border border-orange-200 bg-white px-3 py-1.5 hover:bg-orange-100"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-0.125em;margin-right:.35em"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 4v5h-5"/></svg>โหลดใหม่</button>
-      <input id="fileInput" type="file" accept=".xlsx,.xlsm,.xls" class="hidden">
-    </div>
-  </header>
+  </div>
+  <button data-act="menu" id="menuBtn" aria-label="เมนู"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+</div></header>
+<div id="alerts"><div class="wrap"><span id="fileStatus">กำลังโหลด...</span><span id="odCustom" class="hidden"></span></div></div>
 
-  <!-- Search -->
-  <section class="bg-white rounded-xl border border-slate-200 p-4 relative">
-    <label class="block text-sm font-medium mb-1">ค้นหาสินค้า</label>
-    <input id="smart" autocomplete="off" placeholder="ค้นหาชื่อหรือรหัสสินค้า" title="พิมพ์ชื่อหรือรหัสสินค้า แล้วกด Enter เพื่อเพิ่มลงตะกร้า (เลือกร้านที่ถูกกว่าให้เอง)"
-      class="w-full text-base border-2 border-slate-300 focus:border-orange-400 outline-none rounded-xl px-3 py-2">
-    <div id="smartList" class="hidden absolute left-4 right-4 z-30 mt-1 bg-white border border-slate-300 rounded-xl shadow-lg max-h-80 overflow-auto"></div>
-  </section>
-
-  <!-- Cart -->
-  <section class="space-y-3">
-    <p id="cartEmpty" class="text-center text-sm text-slate-400 py-1">กำลังโหลดตะกร้า...</p>
-    <div id="cartGrid" class="hidden grid md:grid-cols-2 gap-3">
-      <div id="sideM" class="bg-white rounded-xl border-t-4 border-red-500 border-x border-b border-slate-200">
+<main class="wrap">
+  <!-- ตะกร้า -->
+  <p id="cartEmpty" class="sr-only">กำลังโหลดตะกร้า...</p>
+  <div id="cartGrid" class="hidden grid md:grid-cols-2 gap-x-3">
+      <div id="sideM" class="card">
         <div class="flex justify-between items-center p-3 border-b"><h2 class="font-bold text-red-600">🔴 ตะกร้า Makro</h2><b id="totMakro" class="text-lg"></b></div>
         <div id="cartMakro" class="divide-y"></div>
       </div>
-      <div id="sideW" class="bg-white rounded-xl border-t-4 border-blue-500 border-x border-b border-slate-200">
+      <div id="sideW" class="card">
         <div class="flex justify-between items-center p-3 border-b"><h2 class="font-bold text-blue-600">🔵 ตะกร้า GoWholesale</h2><b id="totWs" class="text-lg"></b></div>
         <div id="cartWs" class="divide-y"></div>
       </div>
-      <div id="sideO" class="md:col-span-2 bg-white rounded-xl border-t-4 border-amber-500 border-x border-b border-slate-200">
+      <div id="sideO" class="card md:col-span-2">
         <div class="flex justify-between items-center p-3 border-b"><h2 class="font-bold text-amber-700">🟠 ร้านอื่น <span class="text-xs font-normal text-slate-500">(ราคาอ้างอิงจาก Excel)</span></h2><b id="totOther" class="text-lg"></b></div>
         <div id="cartOther" class="divide-y"></div>
       </div>
     </div>
-    <div id="sumBar" class="bg-slate-800 text-white rounded-xl px-3 py-2.5 sm:p-4 fixed inset-x-2 bottom-2 md:inset-x-5 md:bottom-3 md:mx-auto md:max-w-[69.5rem] z-30 shadow-lg hidden flex-wrap items-center justify-between gap-3 max-md:gap-y-1">
-      <div class="flex min-w-0 gap-3 sm:gap-6 max-md:contents">
-        <div class="shrink-0"><div class="text-xs text-slate-300">ยอดรวม<span class="max-sm:hidden">ทั้งหมด</span></div><div id="grand" class="text-lg sm:text-2xl font-bold"></div></div>
-        <div class="min-w-0 max-md:contents"><div class="max-md:mr-auto"><div class="text-xs text-slate-300">ประหยัด<span class="max-sm:hidden">ไปได้</span></div><div id="saved" class="text-lg sm:text-2xl font-bold text-emerald-300"></div></div>
-          <div id="extraTxt" class="hidden max-md:order-last max-md:w-full text-xs text-amber-300"></div><div id="suspectTxt" class="hidden max-md:order-last max-md:w-full text-xs text-slate-300"></div></div>
-      </div>
-      <div class="flex shrink-0 gap-2">
-        <button data-act="copyLine" class="bg-emerald-500 hover:bg-emerald-600 rounded-lg px-3 py-2 text-sm sm:px-4 sm:text-base font-medium"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-0.125em;margin-right:.35em"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>คัดลอก</button>
-        <button data-act="clearCart" class="bg-slate-600 hover:bg-slate-500 rounded-lg px-3 py-2 text-sm sm:px-4 sm:text-base">ล้าง<span class="max-sm:hidden">ตะกร้า</span></button>
-      </div>
-    </div>
-  </section>
 
-  <!-- Master table -->
-  <section class="bg-white rounded-xl border border-slate-200 p-4 space-y-3">
-    <div id="tabs" class="flex gap-1 shadow-[inset_0_-1px_0_#e2e8f0] -mx-4 px-4 overflow-x-auto overflow-y-hidden">
-      <button data-tab="mw" class="px-3 py-2 border-b-2 font-bold whitespace-nowrap"> Makro / GoWholesale <span id="tabMwN" class="text-sm font-normal text-slate-400"></span></button>
-      <button data-tab="other" id="tabOther" class="px-3 py-2 border-b-2 font-bold whitespace-nowrap">ร้านอื่น ๆ <span id="tabON" class="text-sm font-normal text-slate-400"></span></button>
+  <!-- ตารางสินค้า -->
+  <section id="list" class="card">
+    <!-- ค้นหา: กรองตารางไปพร้อมกัน / กด Enter = เพิ่มลงตะกร้า -->
+    <div class="search">
+      <div class="sbox"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="smart" autocomplete="off" aria-label="ค้นหาสินค้า" placeholder="ค้นหาสินค้า ชื่อหรือรหัส" title="พิมพ์ชื่อหรือรหัสสินค้า แล้วกด Enter เพื่อเพิ่มลงตะกร้า (เลือกร้านที่ถูกกว่าให้เอง)">
+        <div id="smartList" class="hidden"></div></div>
+      <button data-act="filters" id="fltBtn" aria-label="ตัวกรองร้านที่ถูกกว่า"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg></button>
     </div>
-    <div id="mwPane" class="space-y-3">
-    <div id="cats" class="flex flex-wrap gap-2 text-sm"></div>
-    <div class="flex flex-wrap gap-2">
-      <input id="tblSearch" placeholder="ค้นหาในตาราง" class="flex-1 min-w-[160px] border border-slate-300 rounded-lg px-3 py-2">
-      <div id="filters" class="flex rounded-lg overflow-hidden border border-slate-300 text-[13px] sm:text-sm">
-        <button data-f="all" class="px-2 sm:px-3 py-2 whitespace-nowrap">ทั้งหมด</button>
-        <button data-f="makro" class="px-2 sm:px-3 py-2 border-l whitespace-nowrap">Makro ถูกกว่า</button>
-        <button data-f="ws" class="px-2 sm:px-3 py-2 border-l whitespace-nowrap">GoWholesale ถูกกว่า</button>
-      </div>
+    <div id="tabs">
+      <button data-tab="mw"> Makro / GoWholesale <span id="tabMwN" class="text-sm font-normal text-slate-400"></span></button>
+      <button data-tab="other" id="tabOther" class="hidden">ร้านอื่น ๆ <span id="tabON" class="text-sm font-normal text-slate-400"></span></button>
     </div>
-    <div class="flex justify-between gap-2 text-xs text-slate-500"><span id="count"></span><span class="hidden md:inline">ลูกศร ▲▼ = เทียบกับรอบก่อนหน้าใน Excel</span></div>
-    <div class="hidden md:block overflow-x-auto max-w-full border rounded-2xl">
-      <table class="w-full table-fixed text-sm lg:min-w-[860px]">
+    <div id="mwPane">
+    <div id="cats" class="chips"></div>
+    <input id="tblSearch" type="hidden">
+    <div id="filters">
+      <button data-f="all">ทั้งหมด</button>
+      <button data-f="makro">Makro ถูกกว่า</button>
+      <button data-f="ws">GoWholesale ถูกกว่า</button>
+    </div>
+    <div class="cnt"><span id="count"></span></div>
+    <div class="tbl hidden md:block">
+      <table>
         <colgroup>
-          <col class="w-[12%]"><col class="w-[18%] lg:w-[22%]"><col class="w-[12%] lg:w-[10%]"><col class="w-[11%]"><col class="w-[15%] lg:w-[13%]"><col class="w-[18%] lg:w-[21%]"><col class="w-[14%] lg:w-[11%]">
+          <col class="w-[11%] lg:w-[12%]"><col class="w-[21%] lg:w-[22%]"><col class="w-[13%] lg:w-[11%]"><col class="w-[13%] lg:w-[11%]"><col class="w-[14%] lg:w-[13%]"><col class="w-[15%] lg:w-[20%]"><col class="w-[13%] lg:w-[11%]">
         </colgroup>
-        <thead class="bg-slate-50 text-slate-600 text-left">
-          <tr><th class="p-2 lg:p-3">รหัส</th><th class="p-2 lg:p-3">ชื่อสินค้า</th><th class="p-2 lg:p-3">ขนาด</th><th class="p-2 lg:p-3">ราคา Makro</th><th class="p-2 lg:p-3">ราคา GoWholesale</th><th class="p-2 lg:p-3">ร้านที่ถูกกว่า</th><th class="p-2 lg:p-3"></th></tr>
+        <thead>
+          <tr><th>รหัส</th><th>ชื่อสินค้า</th><th>ขนาด</th><th class="num">Makro</th><th class="num">GoWholesale</th><th class="gap">ร้านที่ถูกกว่า</th><th></th></tr>
         </thead>
         <tbody id="tbody"></tbody>
       </table>
     </div>
-    <div id="mobileProducts" class="space-y-2 md:hidden"></div>
+    <div id="mobileProducts" class="items md:hidden"></div>
     </div>
 
     <!-- Other shops -->
-    <div id="otherSec" class="hidden space-y-3">
-    <div id="oCats" class="flex flex-wrap gap-2 text-sm"></div>
-    <div class="flex flex-wrap gap-2">
-      <input id="oSearch" placeholder="ค้นหาในตาราง" class="flex-1 min-w-[160px] border border-slate-300 rounded-lg px-3 py-2">
-    </div>
-    <div class="flex justify-between gap-2 text-xs text-slate-500"><span id="oCount"></span><span class="hidden md:inline">ราคาอ้างอิงจาก Excel (ไม่มีขายที่ Makro / GoWholesale)</span></div>
-    <div class="hidden md:block overflow-x-auto max-w-full border rounded-2xl">
-      <table class="w-full table-fixed text-sm lg:min-w-[860px]">
+    <div id="otherSec" class="hidden">
+    <div id="oCats" class="chips"></div>
+    <input id="oSearch" type="hidden">
+    <div class="cnt"><span id="oCount"></span></div>
+    <div class="tbl hidden md:block">
+      <table>
         <colgroup>
           <col class="w-[12%]"><col class="w-[22%]"><col class="w-[12%] lg:w-[10%]"><col class="w-[19%] lg:w-[24%]"><col class="w-[21%]"><col class="w-[14%] lg:w-[11%]">
         </colgroup>
-        <thead class="bg-slate-50 text-slate-600 text-left">
-          <tr><th class="p-2 lg:p-3">รหัส</th><th class="p-2 lg:p-3">ชื่อสินค้า</th><th class="p-2 lg:p-3">ขนาด</th><th class="p-2 lg:p-3">ราคาอ้างอิง</th><th class="p-2 lg:p-3">ร้าน</th><th class="p-2 lg:p-3"></th></tr>
+        <thead>
+          <tr><th>รหัส</th><th>ชื่อสินค้า</th><th>ขนาด</th><th>ราคาอ้างอิง</th><th>ร้าน</th><th></th></tr>
         </thead>
         <tbody id="oBody"></tbody>
       </table>
     </div>
-    <div id="oMobile" class="space-y-2 md:hidden"></div>
+    <div id="oMobile" class="items md:hidden"></div>
     </div>
   </section>
 
-  <section id="histSec" class="scroll-mt-4 bg-white rounded-xl border border-slate-200 p-4 space-y-3">
+    <div id="sumBar" class="hidden">
+      <div class="flex min-w-0 gap-3 sm:gap-6 max-md:contents">
+        <div class="shrink-0"><div class="text-xs text-slate-300">ยอดรวม<span class="max-sm:hidden">ทั้งหมด</span></div><div id="grand" class="text-lg sm:text-xl font-bold"></div></div>
+        <div class="min-w-0 max-md:contents"><div class="max-md:mr-auto"><div class="text-xs text-slate-300">ประหยัด<span class="max-sm:hidden">ไปได้</span></div><div id="saved" class="text-lg sm:text-xl font-bold text-orange-300"></div></div>
+          <div id="extraTxt" class="hidden max-md:order-last max-md:w-full text-xs text-amber-300"></div><div id="suspectTxt" class="hidden max-md:order-last max-md:w-full text-xs text-slate-300"></div></div>
+      </div>
+      <div class="acts flex shrink-0 gap-2">
+        <button data-act="copyLine"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-0.125em;margin-right:.35em"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>คัดลอก</button>
+        <button data-act="clearCart">ล้าง<span class="max-sm:hidden">ตะกร้า</span></button>
+      </div>
+    </div>
+
+  <section id="histSec" class="card scroll-mt-4 p-4 mb-5 space-y-3">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <button data-act="toggleHist" class="font-bold text-lg text-left">ประวัติราคา (จาก Excel) <span id="histCount" class="max-sm:whitespace-nowrap text-sm font-normal text-slate-500"></span> <span id="histArrow" class="inline-block text-slate-400 transition-transform"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-0.125em"><path d="m9 6 6 6-6 6"/></svg></span></button>
     </div>
     <div id="histBody" class="space-y-2"></div>
   </section>
-</div>
+</main>
 
 <!-- ปุ่มลอยขึ้นบนสุด: แสดงเฉพาะตอนเลื่อนลงมาแล้ว -->
 <button data-act="toTop" id="toTop" title="ขึ้นบนสุด" aria-label="ขึ้นบนสุด" class="pointer-events-none fixed bottom-5 right-4 z-40 flex h-11 w-11 items-center justify-center rounded-full bg-slate-800/80 text-xl text-white opacity-0 shadow-lg transition-opacity hover:bg-slate-900"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
@@ -493,8 +631,10 @@
   const setIco = (el, t) => { const k = Object.keys(ICO).find(k => t.startsWith(k)); if (k) el.innerHTML = ICO[k] + esc(t.slice(k.length).trimStart()); else el.textContent = t; };
   function setStatus(kind, msg, perm){
     needPerm = !!perm;
-    const el = $('#fileStatus'), cls = {ok:'bg-emerald-100 text-emerald-800', warn:'bg-amber-100 text-amber-800', err:'bg-red-100 text-red-800', idle:'bg-slate-100 text-slate-600'}[kind];
-    el.className = 'rounded-full px-3 py-1 ' + cls; setIco(el, msg);
+    const el = $('#fileStatus'), cls = {ok:'bg-emerald-50 text-emerald-700', warn:'bg-amber-50 text-amber-700', err:'bg-red-50 text-red-700', idle:'bg-slate-100 text-slate-600'}[kind];
+    el.className = cls; setIco(el, msg); setIco($('#statusNote'), msg);
+    const busy = msg.startsWith('🔄') && kind === 'idle', B = document.body.classList;   // กำลังโหลด = ป้ายลอย / ต้องให้คนทำอะไร = มือถือแสดงปุ่มเลือกไฟล์/เข้าสู่ระบบ ไม่ต้องเปิดเมนู
+    ['ok', 'warn', 'err', 'idle'].forEach(k => B.toggle('st-' + k, k === kind)); B.toggle('busy', busy); B.toggle('need', kind !== 'ok' && (!busy || B.contains('need')));
     const fileLbl = needPerm && fileHandle ? '✅ อนุญาตให้อ่านไฟล์ Excel' : (fileHandle || S.file ? '📂 เปลี่ยนไฟล์ Excel' : '📂 เลือกไฟล์ Excel');
     setIco($('#connectBtn'), odOn() ? (odAcct && odExpired ? (SV ? '👤 ใส่รหัสผ่านอีกครั้ง' : '👤 เข้าสู่ระบบ Microsoft อีกครั้ง') : odAcct || SV ? '🔄 โหลดจาก ' + SRC : '👤 เข้าสู่ระบบ Microsoft') : fileLbl);
     setIco($('#pickBtn'), fileLbl); $('#pickBtn').classList.toggle('hidden', !(odOn() && (!odAcct || odFail || odExpired)));   // ยังไม่ได้ล็อกอิน (เช่น IT ยังไม่อนุมัติ) หรือเปิดไฟล์จาก OneDrive ไม่ได้ (ไม่มีสิทธิ์/OneDrive ล่ม): เลือกไฟล์ Excel เองได้
@@ -502,10 +642,11 @@
   }
 
   // ================= cart =================
+
   let booting = true;   // ยังโหลดข้อมูลจาก IndexedDB ไม่เสร็จ: ไม่แสดงตะกร้า กันสินค้าขึ้นสีเทา/ยอด ฿0 ชั่วคราว
   function renderCart(){
     if (booting){ $('#cartEmpty').textContent = 'กำลังโหลดตะกร้า...'; $('#cartEmpty').classList.remove('hidden'); $('#cartGrid').classList.add('hidden'); $('#sumBar').classList.add('hidden'); $('#sumBar').classList.remove('flex'); return; }
-    $('#cartEmpty').textContent = 'ตะกร้ายังว่าง ค้นหาสินค้าด้านบนเพื่อเริ่มสั่งซื้อ';
+    $('#cartEmpty').textContent = 'ตะกร้ายังว่าง ค้นหาสินค้าเพื่อเริ่มสั่งซื้อ';
     // แยก "ประหยัด" (ซื้อร้านที่ถูกกว่า) กับ "จ่ายเพิ่ม" (สลับไปร้านที่แพงกว่า) ไม่ให้หักลบกันจนเหลือ 0
     // ราคาสองร้านต่างกันเกินครึ่ง (เช่น 99 กับ 7) น่าจะพิมพ์ผิด/คนละขนาดใน Excel: ไม่นับในยอดประหยัด/จ่ายเพิ่ม
     const c = cart(); let tot = {makro:0, ws:0, other:0}, saved = 0, extra = 0, extraN = 0, suspectN = 0, moved = false;
@@ -559,10 +700,11 @@
     $('#extraTxt').textContent = extra > 0 ? `จ่ายเพิ่ม ${money(r3(extra))} (${extraN} รายการอยู่ร้านที่แพงกว่า)` : '';
     $('#extraTxt').classList.toggle('hidden', !(extra > 0));
     $('#suspectTxt').textContent = suspectN ? `ไม่นับ ${suspectN} รายการที่ต้องตรวจสอบราคา` : '';
-    $('#suspectTxt').classList.toggle('hidden', !suspectN);
+    $('#suspectTxt').classList.toggle('hidden', !suspectN); sumSpace();
   }
   // แถบยอดรวมสูงไม่คงที่ (มีบรรทัด "จ่ายเพิ่ม"/"ไม่นับ" หรือยอดเงินยาว): เว้นที่ท้ายหน้าตามความสูงจริง ไม่ให้บังส่วนท้ายสุด
-  if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--sum-space', Math.max(128, $('#sumBar').offsetHeight + 24) + 'px')).observe($('#sumBar'));
+  function sumSpace(){ document.documentElement.style.setProperty('--sum-space', Math.max(80, $('#sumBar').offsetHeight + 24) + 'px'); }
+  if (window.ResizeObserver) new ResizeObserver(sumSpace).observe($('#sumBar'));
   function addToCart(id){
     const p = find(id); if (!p) return;
     const ex = cart().find(i => !i.missing && i.id === id);
@@ -572,14 +714,14 @@
 
   // ================= labels =================
   function pillHtml(p, small){
-    const pad = small ? 'px-2 py-0.5' : 'px-3 py-1 max-lg:inline-block max-lg:whitespace-normal max-lg:rounded-2xl max-lg:px-2', diff = both(p) ? Math.abs(p.makroPrice - p.wholesalePrice) : 0, ch = cheaper(p);
-    if (ch === 'other') return `<span class="rounded-full bg-amber-50 text-amber-700 ${pad} text-xs font-semibold">${p.refText ? 'ราคาอ้างอิง ' + esc(p.refText) : 'ยังไม่มีราคาเทียบ'}${p.shop ? ' · ' + esc(p.shop) : ''}</span>`;
-    if (!both(p)) return ch === 'makro' ? `<span class="rounded-full bg-red-50 text-red-700 ${pad} text-xs font-semibold whitespace-nowrap">🔴 มีเฉพาะ Makro</span>` : `<span class="rounded-full bg-blue-50 text-blue-700 ${pad} text-xs font-semibold whitespace-nowrap">🔵 มีเฉพาะ GoWholesale</span>`;
-    if (tie(p)) return `<span class="rounded-full bg-slate-100 text-slate-500 ${pad} text-xs font-semibold">ราคาเท่ากัน</span>`;
-    return ch === 'makro' ? `<span class="rounded-full bg-red-50 text-red-700 ${pad} text-xs font-semibold whitespace-nowrap">🔴 Makro ถูกกว่า ${m2(diff)}</span>`
-      : `<span class="rounded-full bg-blue-50 text-blue-700 ${pad} text-xs font-semibold whitespace-nowrap">🔵 GoWholesale ถูกกว่า ${m2(diff)}</span>`;
+    const diff = both(p) ? Math.abs(p.makroPrice - p.wholesalePrice) : 0, ch = cheaper(p);
+    const t = (x, k = '') => `<span class="shop ${k}">${x}</span>`;
+    if (ch === 'other') return t((p.refText ? 'ราคาอ้างอิง ' + esc(p.refText) : 'ยังไม่มีราคาเทียบ') + (p.shop ? ' · ' + esc(p.shop) : ''));
+    if (!both(p)) return ch === 'makro' ? t('🔴 มีเฉพาะ Makro', 'm') : t('🔵 มีเฉพาะ GoWholesale', 'w');
+    if (tie(p)) return t('ราคาเท่ากัน');
+    return t((ch === 'makro' ? '🔴 Makro' : '🔵 GoWholesale') + ' ถูกกว่า ' + m2(diff), ch === 'makro' ? 'm' : 'w');
   }
-  const btnColor = p => { const ch = cheaper(p); return ch === 'other' ? 'bg-amber-600' : (ch === 'ws' && !tie(p)) ? 'bg-blue-600' : 'bg-red-600'; };
+  const btnShop = p => { const ch = cheaper(p); return ch === 'other' ? 'o' : ch === 'ws' && !tie(p) ? 'w' : 'm'; };   // สีปุ่มสั่งซื้อตามร้านที่ถูกกว่า
 
   // ================= smart search =================
   function renderSmart(){
@@ -593,11 +735,11 @@
     const cheapest = i => { const x = ups[i]; return x && best[x.u].n > 1 && x.v === best[x.u].v; };
     box.innerHTML = matches.length ? matches.map((p,i) => `<div data-pick="${esc(p.id)}" class="px-4 py-2 cursor-pointer border-b last:border-0 ${i===active?'bg-slate-100':''}">
         <div><span class="text-slate-400 text-sm">${esc(codes(p).join(' · '))}</span> <b>${esc(p.name)}</b> <span class="text-slate-500 text-sm">${esc([p.brand, p.spec].filter(Boolean).join(' · '))}</span> <span class="text-xs text-slate-400">[${esc(p.cat)}]</span></div>
-        <div class="text-sm flex gap-3 flex-wrap items-center">${p.makroPrice != null ? `<span class="text-red-600">Makro ${money(p.makroPrice)}</span>` : ''}${p.wholesalePrice != null ? `<span class="text-blue-600">GoWholesale ${money(p.wholesalePrice)}</span>` : ''}${pillHtml(p, true)}${ups[i] ? `<span class="text-slate-600">ตก <b>${perUnitTxt(p)}</b></span>` : ''}${cheapest(i) ? `<span class="rounded-full bg-emerald-50 text-emerald-700 px-2 py-0.5 text-xs font-semibold whitespace-nowrap">${ICO['✅']}ถูกสุดต่อ ${ups[i].u}</span>` : ''}</div></div>`).join('')
+        <div class="text-sm flex gap-3 flex-wrap items-center">${p.makroPrice != null ? `<span>Makro ${money(p.makroPrice)}</span>` : ''}${p.wholesalePrice != null ? `<span>GoWholesale ${money(p.wholesalePrice)}</span>` : ''}${pillHtml(p, true)}${ups[i] ? `<span class="text-slate-600">ตก <b>${perUnitTxt(p)}</b></span>` : ''}${cheapest(i) ? `<span class="rounded-full bg-emerald-50 text-emerald-700 px-2 py-0.5 text-xs font-semibold whitespace-nowrap">${ICO['✅']}ถูกสุดต่อ ${ups[i].u}</span>` : ''}</div></div>`).join('')
       : `<p class="p-4 text-slate-500">${D().products.length ? 'ไม่พบสินค้า' : 'ยังไม่ได้โหลดไฟล์ Excel'}</p>`;
     box.classList.remove('hidden');
   }
-  function pick(id){ addToCart(id); $('#smart').value=''; renderSmart(); $('#smart').focus(); }
+  function pick(id){ addToCart(id); $('#smart').value=''; renderSmart(); syncSearch(); $('#smart').focus(); }
 
   // ================= table =================
   function arrow(cur, prev){
@@ -610,7 +752,7 @@
   const otherProducts = () => D().products.filter(p => cheaper(p) === 'other');
   const catChips = (list, cur, attr) => {
     const cats = [...new Set(list.map(p => p.cat))];
-    const chip = (key, label, n) => `<button ${attr}="${esc(key)}" class="rounded-full border px-3 py-1 ${cur===key?'bg-orange-100 text-orange-900 border-orange-300 font-medium':'bg-white border-slate-300 hover:bg-orange-50'}">${esc(label)} <span class="${cur===key?'text-orange-800':'text-slate-400'}">${n}</span></button>`;
+    const chip = (key, label, n) => `<button ${attr}="${esc(key)}" class="chip${cur===key?' on':''}">${esc(label)} <span>${n}</span></button>`;
     return list.length ? chip('all', 'ทุกหมวด', list.length) + cats.map(c => chip(c, c, list.filter(p => p.cat === c).length)).join('') : '';
   };
   function renderCats(){
@@ -623,8 +765,7 @@
     $('#tabOther').classList.toggle('hidden', !nO);
     $('#tabMwN').textContent = nMw ? nMw : ''; $('#tabON').textContent = nO ? nO : '';
     document.querySelectorAll('[data-tab]').forEach(b => { const on = b.dataset.tab === tab;
-      b.classList.toggle('border-orange-400', on && tab === 'mw'); b.classList.toggle('border-amber-500', on && tab === 'other');
-      b.classList.toggle('text-amber-700', on && tab === 'other'); b.classList.toggle('border-transparent', !on); b.classList.toggle('text-slate-400', !on); });
+      b.classList.toggle('on', on); });
     $('#mwPane').classList.toggle('hidden', tab !== 'mw'); $('#otherSec').classList.toggle('hidden', tab !== 'other');
   }
   function renderOther(){
@@ -637,56 +778,56 @@
     $('#oCount').textContent = `แสดง ${rows.length} จาก ${all.length} รายการ`;
     // ใช้หน้าตาเดียวกับตารางเทียบราคา: หัวตาราง/แถวหมวด/ป้ายร้าน/ปุ่ม/การ์ดมือถือ
     const priceCell = p => p.refText ? `<div class="font-semibold">${esc(p.refText)}</div>` : '<span class="text-slate-400">ยังไม่มีราคา</span>';
-    const shopPill = (p, small) => `<span class="rounded-full bg-amber-50 text-amber-700 ${small ? 'px-2 py-0.5' : 'px-3 py-1 max-lg:inline-block max-lg:whitespace-normal max-lg:rounded-2xl max-lg:px-2'} text-xs font-semibold whitespace-nowrap">🟠 ${esc(shopLabel('other', p))}</span>`;
+    const shopPill = (p, small) => `<span class="text-xs font-medium text-slate-600">${esc(shopLabel('other', p))}</span>`;
     let lastCat = null;
     $('#oBody').innerHTML = rows.length ? rows.map(p => {
-      const head = oCatF === 'all' && p.cat !== lastCat ? `<tr class="bg-slate-100"><td colspan="6" class="px-3 py-1.5 font-semibold text-slate-700">${esc(lastCat = p.cat)}</td></tr>` : '';
-      return head + `<tr class="border-t">
-        <td class="p-2 lg:p-3 text-slate-500 text-xs">${codes(p).map(esc).join('<br>') || '-'}</td>
-        <td class="p-2 lg:p-3 font-semibold">${esc(p.name)}${p.brand?`<div class="text-xs font-normal text-slate-500">${esc(p.brand)}</div>`:''}${p.note?`<div class="text-xs font-normal text-amber-700">${ICO['ⓘ']}${esc(p.note)}</div>`:''}</td>
-        <td class="p-2 lg:p-3 text-slate-600">${esc(p.spec || '-')}${unitLine(p)}</td>
-        <td class="p-2 lg:p-3">${priceCell(p)}</td>
-        <td class="p-2 lg:p-3">${shopPill(p)}</td>
-        <td class="p-2 lg:p-3 whitespace-nowrap"><button data-act="order" data-id="${esc(p.id)}" class="bg-amber-600 text-white rounded-full px-3 py-1 font-semibold">+ สั่งซื้อ</button></td></tr>`;
+      const head = oCatF === 'all' && p.cat !== lastCat ? `<tr><td colspan="6" class="cat">${esc(lastCat = p.cat)}</td></tr>` : '';
+      return head + `<tr class="row">
+        <td class="text-slate-500 text-xs">${codes(p).map(esc).join('<br>') || '-'}</td>
+        <td class="font-semibold">${esc(p.name)}${p.brand?`<div class="text-xs font-normal text-slate-500">${esc(p.brand)}</div>`:''}${p.note?`<div class="text-xs font-normal text-amber-700">${ICO['ⓘ']}${esc(p.note)}</div>`:''}</td>
+        <td class="text-slate-600">${esc(p.spec || '-')}${unitLine(p)}</td>
+        <td>${priceCell(p)}</td>
+        <td>${shopPill(p)}</td>
+        <td class="act"><button data-act="order" data-id="${esc(p.id)}" class="order ${btnShop(p)}">+ สั่งซื้อ</button></td></tr>`;
     }).join('') : `<tr><td colspan="6" class="p-6 text-center text-slate-400">ไม่พบสินค้า</td></tr>`;
     lastCat = null;
     $('#oMobile').innerHTML = rows.length ? rows.map(p => {
-      const head = oCatF === 'all' && p.cat !== lastCat ? `<h3 class="pt-2 font-semibold text-slate-700">${esc(lastCat = p.cat)}</h3>` : '';
-      return head + `<article class="rounded-lg border border-slate-200 p-3 text-sm"><div><b>${esc(p.name)}</b><div class="text-xs text-slate-500">${esc([...codes(p), p.brand, p.spec].filter(Boolean).join(' · '))}</div>${p.note?`<div class="mt-1 text-xs text-amber-700">${ICO['ⓘ']}${esc(p.note)}</div>`:''}</div><div class="mt-1.5">${shopPill(p, true)}</div><div class="mt-2 grid grid-cols-2 gap-2"><div class="rounded-lg px-2.5 py-1.5"><div class="text-[11px] text-slate-500">ราคาอ้างอิง</div>${p.refText ? `<b>${esc(p.refText)}</b>` : '<span class="text-slate-400">ยังไม่มีราคา</span>'}</div></div><button data-act="order" data-id="${esc(p.id)}" class="mt-2 w-full bg-amber-600 text-white rounded-lg px-3 py-1.5 font-semibold">+ สั่งซื้อ</button></article>`;
-    }).join('') : `<p class="py-6 text-center text-sm text-slate-400">ไม่พบสินค้า</p>`;
+      const head = oCatF === 'all' && p.cat !== lastCat ? `<h3>${esc(lastCat = p.cat)}</h3>` : '';
+      return head + `<article><div><div class="nm">${esc(p.name)}</div><div class="sub">${esc([p.brand, p.spec].filter(Boolean).join(' · '))}</div>${p.note?`<div class="mt-1 text-xs text-amber-700">${ICO['ⓘ']}${esc(p.note)}</div>`:''}</div><div class="pr"><div>ราคาอ้างอิง<div class="${p.refText ? 'p' : 'text-sm text-slate-400'}">${p.refText ? esc(p.refText) : 'ยังไม่มีราคา'}</div></div><div>ร้าน<div class="text-sm text-slate-700">${esc(shopLabel('other', p))}</div></div></div><button data-act="order" data-id="${esc(p.id)}" class="order ${btnShop(p)}">+ สั่งซื้อ</button></article>`;
+    }).join('') : `<p class="px-3 py-6 text-center text-sm text-slate-400">ไม่พบสินค้า</p>`;
   }
   function renderTable(){
     renderCats(); renderOther();
     const d = D(), q = $('#tblSearch').value.trim().toLowerCase(), base = mwProducts();
     const rows = base.filter(p => (catF === 'all' || p.cat === catF) && (!q || searchable(p).includes(q)) &&
       (filter==='all' || (filter==='makro' && both(p) && p.makroPrice < p.wholesalePrice) || (filter==='ws' && both(p) && p.wholesalePrice < p.makroPrice)));
-    document.querySelectorAll('#filters button').forEach((b, i) => {
-      const on = b.dataset.f === filter; b.className = 'px-2 sm:px-3 py-2 whitespace-nowrap ' + (i ? 'border-l ' : '') + (on?'bg-orange-100 text-orange-900 font-medium':'bg-white');
-    });
+    document.querySelectorAll('#filters button').forEach(b => b.classList.toggle('on', b.dataset.f === filter));
+    $('#fltBtn').classList.toggle('on', filter !== 'all');
     $('#count').textContent = `แสดง ${rows.length} จาก ${base.length} รายการ`;
     const none = d.products.length ? 'ไม่พบสินค้า' : (SV ? 'ยังไม่ได้โหลดราคา — ดูสถานะด้านบน' : odOn() ? 'ยังไม่ได้โหลดราคา — กดปุ่ม “' + ICO['👤'] + 'เข้าสู่ระบบ Microsoft” ด้านบน' : 'ยังไม่ได้โหลดไฟล์ Excel — กดปุ่ม “📂 เลือกไฟล์ Excel” ด้านบน');
     let lastCat = null;
     $('#tbody').innerHTML = rows.length ? rows.map(p => {
       const best = st => both(p) && !tie(p) && cheaper(p) === st;
-      const cell = (st, val, prev) => val == null ? '<span class="text-slate-400">ไม่มีขาย</span>' : `<div class="${best(st)?'font-bold text-emerald-700':''}">${m2(val)}</div>${arrow(val, prev)}`;
-      const head = catF === 'all' && p.cat !== lastCat ? `<tr class="bg-slate-100"><td colspan="7" class="px-3 py-1.5 font-semibold text-slate-700">${esc(lastCat = p.cat)}</td></tr>` : '';
-      return head + `<tr class="border-t">
-        <td class="p-2 lg:p-3 text-slate-500 text-xs">${codes(p).map(esc).join('<br>') || '-'}</td>
-        <td class="p-2 lg:p-3 font-semibold">${esc(p.name)}${p.brand?`<div class="text-xs font-normal text-slate-500">${esc(p.brand)}</div>`:''}${p.note?`<div class="text-xs font-normal text-amber-700">${ICO['ⓘ']}${esc(p.note)}</div>`:''}</td>
-        <td class="p-2 lg:p-3 text-slate-600">${esc(p.spec || '-')}${unitLine(p)}</td>
-        <td data-chart="${esc(p.id)}" class="p-2 lg:p-3 cursor-help ${best('makro')?'bg-emerald-50':''}">${cell('makro', p.makroPrice, p.prevMakroPrice)}</td>
-        <td data-chart="${esc(p.id)}" class="p-2 lg:p-3 cursor-help ${best('ws')?'bg-emerald-50':''}">${cell('ws', p.wholesalePrice, p.prevWholesalePrice)}</td>
-        <td class="p-2 lg:p-3">${pillHtml(p)}</td>
-        <td class="p-2 lg:p-3 whitespace-nowrap"><button data-act="order" data-id="${esc(p.id)}" class="${btnColor(p)} text-white rounded-full px-3 py-1 font-semibold">+ สั่งซื้อ</button></td></tr>`;
+      const cell = (st, val, prev) => val == null ? '<span class="text-slate-400">ไม่มีขาย</span>' : `<div class="p">${m2(val)}</div>${arrow(val, prev)}`;
+      const head = catF === 'all' && p.cat !== lastCat ? `<tr><td colspan="7" class="cat">${esc(lastCat = p.cat)}</td></tr>` : '';
+      return head + `<tr class="row">
+        <td class="text-slate-500 text-xs">${codes(p).map(esc).join('<br>') || '-'}</td>
+        <td class="font-semibold">${esc(p.name)}${p.brand?`<div class="text-xs font-normal text-slate-500">${esc(p.brand)}</div>`:''}${p.note?`<div class="text-xs font-normal text-amber-700">${ICO['ⓘ']}${esc(p.note)}</div>`:''}</td>
+        <td class="text-slate-600">${esc(p.spec || '-')}${unitLine(p)}</td>
+        <td data-chart="${esc(p.id)}" class="num cursor-help ${best('makro')?'best':''}">${cell('makro', p.makroPrice, p.prevMakroPrice)}</td>
+        <td data-chart="${esc(p.id)}" class="num cursor-help ${best('ws')?'best':''}">${cell('ws', p.wholesalePrice, p.prevWholesalePrice)}</td>
+        <td class="gap">${pillHtml(p)}</td>
+        <td class="act"><button data-act="order" data-id="${esc(p.id)}" class="order ${btnShop(p)}">+ สั่งซื้อ</button></td></tr>`;
     }).join('') : `<tr><td colspan="7" class="p-6 text-center text-slate-400">${none}</td></tr>`;
     lastCat = null;
     $('#mobileProducts').innerHTML = rows.length ? rows.map(p => {
       const best = st => both(p) && !tie(p) && cheaper(p) === st;
-      const cardPrice = (st, val, prev) => val == null ? '<span class="text-slate-400">ไม่มีขาย</span>' : `<b class="${best(st)?'text-emerald-700':''}">${m2(val)}</b>${arrow(val, prev)}`;
-      const head = catF === 'all' && p.cat !== lastCat ? `<h3 class="pt-2 font-semibold text-slate-700">${esc(lastCat = p.cat)}</h3>` : '';
-      const prices = cheaper(p) === 'other' ? '' : `<div data-chart="${esc(p.id)}" class="mt-2 grid grid-cols-2 gap-2"><div class="rounded-lg px-2.5 py-1.5 ${best('makro')?'bg-emerald-50':''}"><div class="text-[11px] text-slate-500">Makro</div>${cardPrice('makro', p.makroPrice, p.prevMakroPrice)}</div><div class="rounded-lg px-2.5 py-1.5 ${best('ws')?'bg-emerald-50':''}"><div class="text-[11px] text-slate-500">GoWholesale</div>${cardPrice('ws', p.wholesalePrice, p.prevWholesalePrice)}</div></div>`;
-      return head + `<article class="rounded-lg border border-slate-200 p-3 text-sm"><div><b>${esc(p.name)}</b><div class="text-xs text-slate-500">${esc([...codes(p), p.brand, p.spec].filter(Boolean).join(' · '))}</div>${p.note?`<div class="mt-1 text-xs text-amber-700">${ICO['ⓘ']}${esc(p.note)}</div>`:''}</div><div class="mt-1.5">${pillHtml(p, true)}</div>${prices}<button data-act="order" data-id="${esc(p.id)}" class="mt-2 w-full ${btnColor(p)} text-white rounded-lg px-3 py-1.5 font-semibold">+ สั่งซื้อ</button></article>`;
-    }).join('') : `<p class="py-6 text-center text-sm text-slate-400">${none}</p>`;
+      const cardPrice = (st, val) => `<div class="${best(st)?'best':''}">${shopLabel(st)}<div class="${val == null ? 'text-sm text-slate-400' : 'p'}">${val == null ? 'ไม่มีขาย' : m2(val)}</div>${best(st) ? `<div class="cheap ${st}">ถูกกว่า ${m2(Math.abs(p.makroPrice - p.wholesalePrice))}</div>` : ''}</div>`;
+      const head = catF === 'all' && p.cat !== lastCat ? `<h3>${esc(lastCat = p.cat)}</h3>` : '';
+      const other = cheaper(p) === 'other', prices = other ? '' : `<div data-chart="${esc(p.id)}" class="pr">${cardPrice('makro', p.makroPrice)}${cardPrice('ws', p.wholesalePrice)}</div>`;
+      // มือถือแสดงเท่าที่จำเป็น: ร้านที่ถูกกว่าดูจากสีราคาและสีปุ่ม (รหัสสินค้าและลูกศรขึ้นลงดูได้บนคอม)
+      return head + `<article><div><div class="nm">${esc(p.name)}</div><div class="sub">${esc([p.brand, p.spec].filter(Boolean).join(' · '))}</div>${p.note?`<div class="mt-1 text-xs text-amber-700">${ICO['ⓘ']}${esc(p.note)}</div>`:''}</div>${other || tie(p) ? `<div class="wide">${pillHtml(p, true)}</div>` : ''}${prices}<button data-act="order" data-id="${esc(p.id)}" class="order ${btnShop(p)}">+ สั่งซื้อ</button></article>`;
+    }).join('') : `<p class="px-3 py-6 text-center text-sm text-slate-400">${none}</p>`;
   }
 
   // ================= price history =================
@@ -1053,6 +1194,9 @@
 
   // ================= events =================
   document.addEventListener('click', e => {
+    { const B = document.body.classList, at = q => e.target.closest(q);   // กดที่อื่น: ปิดเมนู / ข้อมูลเพิ่มเติม
+      if (!at('.pop,[data-act=info]')) B.remove('info-open');
+      if (!at('.pop,[data-act=menu]')) B.remove('menu-open'); }
     { const el = e.target.closest('[data-chart]'); if (el && !e.target.closest('[data-act]') && e.pointerType !== 'mouse'){ el === tipFor ? hideTip() : showTip(el); } else if (tipFor && !el) hideTip(); }   // มือถือ: แตะช่องราคาเพื่อเปิด/ปิดกราฟ
     const pk = e.target.closest('[data-pick]'); if (pk) return pick(pk.dataset.pick);
     if (!e.target.closest('#smart')){ $('#smartList').classList.add('hidden'); matches = []; }
@@ -1077,6 +1221,10 @@
         undoData.items.forEach(x => { const ex = c.find(i => !i.missing && !x.missing && i.id === x.id); if (ex) ex.qty = r3(ex.qty + x.qty); else c.push({...x}); });   // ถ้าเพิ่มสินค้าเดิมมาใหม่แล้ว ให้รวมจำนวน
         hideUndo(); const dropped = relinkCarts(); save(); renderCart();   // ไฟล์อาจอัปเดตระหว่างรอเลิกทำ: จับคู่สินค้าใหม่
         toast(dropped.length ? `คืนสินค้าแล้ว บางรายการไม่มีในไฟล์ (แสดงเป็นสีเทา): ${dropped.join(', ')}` : 'คืนสินค้าในตะกร้าแล้ว'); } break;
+
+      case 'info': document.body.classList.toggle('info-open'); break;
+      case 'menu': document.body.classList.toggle('menu-open'); break;
+      case 'filters': document.body.classList.toggle('flt-open'); break;
       case 'toggleHist': histOpen = !histOpen; renderHistory(); break;
       case 'goHist': histOpen = true; renderHistory(); $('#histSec').scrollIntoView({behavior:'smooth'}); break;
       case 'toTop': window.scrollTo({top:0, behavior:'smooth'}); break;
@@ -1094,7 +1242,9 @@
     if (e.target.dataset.qty){ const it = cart().find(i => !i.missing && i.id === e.target.dataset.qty), v = parseFloat(e.target.value);
       if (it){ const q = r3(v); if (isNaN(v) || !(q > 0)) return renderCart(); it.qty = q; save(); renderCart(); } }   // พิมพ์ 0/ติดลบ/ว่าง = เด้งกลับเป็นจำนวนเดิม ไม่ลบสินค้า
   });
-  $('#smart').addEventListener('input', () => { active = 0; renderSmart(); });
+  // ช่องค้นหาเดียว: ส่งคำค้นไปกรองตารางทั้งสองแท็บด้วย
+  function syncSearch(){ $('#tblSearch').value = $('#oSearch').value = $('#smart').value; renderTable(); }
+  $('#smart').addEventListener('input', () => { active = 0; renderSmart(); syncSearch(); });
   $('#smart').addEventListener('keydown', e => {
     if (e.key === 'ArrowDown'){ e.preventDefault(); active = Math.max(0, Math.min(active+1, matches.length-1)); renderSmart(); }
     else if (e.key === 'ArrowUp'){ e.preventDefault(); active = Math.max(active-1, 0); renderSmart(); }
@@ -1104,8 +1254,7 @@
   });
   const topBtn = () => { const on = window.scrollY > 400; $('#toTop').classList.toggle('opacity-0', !on); $('#toTop').classList.toggle('pointer-events-none', !on); };
   window.addEventListener('scroll', topBtn, {passive:true}); topBtn();
-  $('#tblSearch').addEventListener('input', renderTable);
-  $('#oSearch').addEventListener('input', renderOther);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape'){ document.body.classList.remove('info-open', 'menu-open'); } });
   $('#branch').addEventListener('change', e => { S.branch = e.target.value; save(); renderCart(); });
 
   // ================= ติดตั้งเป็นแอป (PWA) =================
