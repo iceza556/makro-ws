@@ -28,7 +28,7 @@ export default { fetch: handle };
 export async function handle(request, env){
   const url = new URL(request.url), p = url.pathname;
   try {
-    if (p === '/login') return request.method === 'POST' ? await login(request, env) : go('/');
+    if (p === '/login') return request.method === 'POST' ? await login(request, env) : await checkSession(request, env) ? go('/') : html(loginPage(''), 401);
     if (p === '/logout') return go('/', `${COOKIE}=; Path=/; Max-Age=0; ${COOKIE_OPT}`);
     if (p.startsWith('/api/')){
       if (!await checkSession(request, env)) return json({error: 'ต้องใส่รหัสผ่าน'}, 401);

@@ -8,8 +8,10 @@ const V1 = path.join(HERE, 'data', 'prices-v1.xlsx'), V2 = path.join(HERE, 'data
 const MAIN_LINK = 'https://absolutian.sharepoint.com/:x:/s/3sOffice-DepartmentofFlame/cQpJ1iIjBFqmQJHM4qLNzrqHEgUCOSXKtRG8NDNTrdTb67G28Q';
 
 // ---------- static server (เสิร์ฟที่ /makro-ws/ เหมือน GitHub Pages) ----------
-const types = {'.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css', '.webmanifest':'application/manifest+json', '.png':'image/png'};
-const server = http.createServer((q, r) => {
+const types = {'.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css', '.webmanifest':'application/manifest+json', '.png':'image/png', '.md':'text/plain; charset=utf-8'};
+let lag = 0;   // หน่วงเซิร์ฟเวอร์ (มิลลิวินาที) จำลองเน็ตช้า
+const server = http.createServer(async (q, r) => {
+  if (lag) await new Promise(ok => setTimeout(ok, lag));
   let p = decodeURIComponent(q.url.split('?')[0]).replace(/^\/makro-ws/, ''); if (p.endsWith('/')) p += 'index.html';
   const f = path.join(ROOT, p);
   if (!f.startsWith(ROOT) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
@@ -63,7 +65,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok((await txt(page, '#connectBtn')).includes('เลือกไฟล์ Excel'), 'โหมด #local: ปุ่มเป็น "เลือกไฟล์ Excel"', await txt(page, '#connectBtn'));
   ok((await txt(page, '#cartEmpty')).includes('ตะกร้ายังว่าง'), 'ตะกร้าว่างตอนเริ่ม');
   await page.setInputFiles('#fileInput', V1);
-  await page.waitForFunction(() => document.querySelector('#count').textContent.includes('รายการ'));
+  await page.waitForFunction(() => /จาก [1-9]/.test(document.querySelector('#count').textContent));
   ok((await txt(page, '#count')) === 'แสดง 6 จาก 6 รายการ', 'ตาราง Makro/GoWholesale มี 6 รายการ', await txt(page, '#count'));
   ok((await txt(page, '#tabON')) === '3', 'แท็บร้านอื่นมี 3 รายการ (ผักชีตลาด + บรรจุภัณฑ์ 2)', await txt(page, '#tabON'));
   ok((await txt(page, '#lastUpdate')).includes('ราคารอบ 1 ธ.ค.'), 'หัวเว็บบอกราคารอบ 1 ธ.ค.', await txt(page, '#lastUpdate'));
@@ -307,7 +309,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await setCfg(page, { accounts: [{ username: 'test' }], silent: 'net' });
   await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await sleep(400);
   L = await msalLog(page);
-  ok((await txt(page, '#fileStatus')).includes('no_network_connectivity'), 'เน็ตหลุด: แจ้ง error ในป้ายสถานะ', await txt(page, '#fileStatus'));
+  ok((await txt(page, '#fileStatus')).includes('ต่อ OneDrive ไม่ได้') && (await txt(page, '#fileStatus')).includes('แสดงราคาล่าสุดที่โหลดไว้'), 'เน็ตหลุด: บอกเป็นภาษาไทยในป้ายสถานะ', await txt(page, '#fileStatus'));
   ok(!L.some(x => x[0] === 'acquireTokenRedirect'), 'เน็ตหลุด: ไม่พาไปหน้าล็อกอิน', L);
   ok(page.url().startsWith(BASE), 'ยังอยู่หน้าเดิม');
   await setCfg(page, { accounts: [{ username: 'test' }] });
@@ -441,6 +443,78 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(await visible(page, '#installBtn'), 'iPhone: ปุ่ม "ติดตั้งแอป" ขึ้น');
   await page.tap('#installBtn'); await sleep(200);
   ok((await txt(page, '#toast')).includes('เพิ่มไปยังหน้าจอโฮม'), 'iPhone: กดแล้วบอกวิธีเพิ่มไปหน้าจอโฮม', await txt(page, '#toast'));
+  await page.ctx.close();
+
+  section('21. ตะกร้าเมื่อเปิดสองหน้าต่าง + วันที่ข้ามคืน + รหัสแอป');
+  ok(man.j.id === '/makro-ws/', 'รหัสประจำแอปเป็นของเว็บนี้เท่านั้น', man.j.id);
+  page = await newPage();
+  await go(page, BASE + '#local'); await page.setInputFiles('#fileInput', V1); await sleep(400);
+  const tab2 = await page.ctx.newPage(); await tab2.goto(BASE); await tab2.waitForLoadState('networkidle'); await sleep(300);
+  for (const id of ['M1001', 'M1002', 'M1003']) await page.click(`#tbody [data-act=order][data-id="${id}"]`);
+  await sleep(200);
+  ok((await tab2.$$('input[data-qty]')).length === 3, 'เพิ่มในหน้าต่างแรก: อีกหน้าต่างเห็นทันที');
+  await tab2.click('#tbody [data-act=order][data-id="M1005"]'); await sleep(200);
+  ok((await page.$$('input[data-qty]')).length === 4, 'เพิ่มจากหน้าต่างที่สอง: ของเดิมไม่หาย ทั้งสองหน้าต่างมี 4 รายการ');
+  await page.focus('input[data-qty="M1001"]'); await page.keyboard.press('Control+A'); await page.keyboard.type('7');
+  await tab2.click('[data-act=inc][data-id="M1002"]'); await sleep(200);
+  ok((await qtyOf(page, 'M1001')) === '7', 'กำลังพิมพ์จำนวน: อีกหน้าต่างแก้ตะกร้า ไม่ลบเลขที่พิมพ์');
+  await page.keyboard.press('Tab'); await sleep(200);
+  ok((await qtyOf(page, 'M1001')) === '7' && (await qtyOf(page, 'M1002')) === '2' && (await qtyOf(tab2, 'M1001')) === '7', 'พิมพ์เสร็จ: จำนวนจากทั้งสองหน้าต่างอยู่ครบ');
+  // หน้าต่างที่ไม่ได้รับสัญญาณ (เช่นมือถือพักแท็บไว้) ก็ต้องไม่เขียนทับ
+  await tab2.evaluate(() => window.addEventListener('storage', e => e.stopImmediatePropagation(), true));
+  await page.evaluate(() => { const k = 'makroWs.v3', o = JSON.parse(localStorage.getItem(k)); const b = o.carts[o.branch]; b.find(i => i.id === 'M1003').qty = 9; const f = document.createElement('iframe'); document.body.appendChild(f); f.contentWindow.localStorage.setItem(k, JSON.stringify(o)); });
+  await page.click('[data-act=inc][data-id="M1005"]'); await sleep(200);
+  ok((await qtyOf(page, 'M1003')) === '9' && (await qtyOf(page, 'M1005')) === '2', 'กดปุ่มหลังตะกร้าถูกแก้จากที่อื่น: ได้ทั้งสองการแก้');
+  ok(page.errors.length === 0, 'ไม่มี JavaScript error', page.errors);
+  await page.ctx.close();
+  page = await newPage(); await page.clock.install({ time: new Date('2026-12-28T05:00:00Z') });
+  await page.goto(BASE + '#local'); const day1 = await txt(page, '#today');
+  await page.clock.runFor(24 * 3600e3);
+  ok((await txt(page, '#today')) !== day1, 'เปิดทิ้งไว้ข้ามคืน: วันที่บนหัวเปลี่ยนตาม', [day1, await txt(page, '#today')]);
+  await page.ctx.close();
+
+  section('22. เน็ตช้า: เปิดจากสำเนาในเครื่อง');
+  page = await newPage({ sw: true });
+  await go(page, BASE + '#local'); await page.evaluate(() => navigator.serviceWorker.ready); await page.reload(); await page.waitForLoadState('networkidle');
+  await page.goto(BASE + 'README.md');
+  const cdp = await page.ctx.newCDPSession(page); await cdp.send('Network.clearBrowserCache');
+  lag = 9000; const t0 = Date.now();
+  await page.goto(BASE, { waitUntil: 'commit' }); await page.waitForFunction(() => window.__wm, null, { timeout: 30000 });
+  const took = Date.now() - t0;
+  ok(took < 5000, 'เซิร์ฟเวอร์ตอบช้า 9 วินาที: เปิดใช้ได้ภายใน 5 วินาที', took);
+  ok(((await txt(page, 'h1')) || '').includes('สั่งซื้อ'), 'สำเนาที่เก็บไว้เป็นหน้าแอป ไม่ใช่ไฟล์อื่นที่เคยเปิด');
+  lag = 0; await page.ctx.close();
+
+  section('23. เลือกไฟล์บนมือถือ (Android / iPhone)');
+  const phone = { viewport: { width: 412, height: 900 }, mobile: true };
+  const b64 = fs.readFileSync(V1).toString('base64');
+  const pickWith = (page, mode) => page.addInitScript(([mode, b64]) => {
+    const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); window.__mode = mode; window.__reads = 0;
+    window.showOpenFilePicker = async () => { const m = window.__mode; return [{ getFile: async () => { window.__reads++;
+      if (m === 'never') return new Promise(() => {});
+      const f = new File([bytes], 'a.xlsx', { lastModified: 1 });
+      if (m === 'bad') f.arrayBuffer = async () => { throw new DOMException('x', 'NotReadableError'); };
+      if (m === 'slow') f.arrayBuffer = async () => { await new Promise(r => setTimeout(r, 1500)); return bytes.buffer.slice(0); };
+      return f; } }]; };
+  }, [mode, b64]);
+  page = await newPage(phone); await pickWith(page, 'bad'); await go(page, BASE + '#local');
+  await page.click('#connectBtn'); await sleep(1500);
+  ok((await txt(page, '#fileStatus')).includes('ดาวน์โหลดไฟล์ลงเครื่องก่อน'), 'อ่านไฟล์ไม่ได้: บอกให้ดาวน์โหลดลงเครื่องก่อน', await txt(page, '#fileStatus'));
+  const reads = await page.evaluate(() => window.__reads); await sleep(2500);
+  ok(await page.evaluate(() => window.__reads) === reads && (await txt(page, '#fileStatus')).includes('ดาวน์โหลดไฟล์ลงเครื่องก่อน'), 'อ่านไฟล์ไม่ได้: ไม่วนลองใหม่ ข้อความไม่เปลี่ยน');
+  await page.evaluate(() => { window.__mode = 'never'; }); await page.click('#connectBtn'); await sleep(200);
+  ok((await txt(page, '#fileStatus')).includes('กำลังเปิดไฟล์'), 'ไฟล์เปิดค้าง: บอกว่ากำลังเปิดอยู่', await txt(page, '#fileStatus'));
+  await page.evaluate(() => { window.__mode = 'slow'; }); await page.click('#connectBtn'); await sleep(500);
+  ok((await txt(page, '#fileStatus')).includes('กำลังอ่าน a.xlsx'), 'เลือกไฟล์ใหม่ได้ทันที และแสดงว่ากำลังอ่าน', await txt(page, '#fileStatus'));
+  await sleep(1700);
+  ok((await txt(page, '#count')) === 'แสดง 6 จาก 6 รายการ' && (await txt(page, '#fileStatus')).includes('เชื่อมกับ a.xlsx'), 'อ่านเสร็จ: ราคาขึ้นครบ', await txt(page, '#fileStatus'));
+  await page.evaluate(() => { window.__mode = 'bad'; }); await page.click('#connectBtn'); await sleep(1500);
+  ok((await txt(page, '#toast')).includes('ดาวน์โหลดไฟล์ลงเครื่องก่อน') && (await txt(page, '#count')) === 'แสดง 6 จาก 6 รายการ', 'เลือกไฟล์ที่อ่านไม่ได้ภายหลัง: เตือน และราคาเดิมยังอยู่');
+  ok(page.errors.length === 0, 'ไม่มี JavaScript error', page.errors);
+  await page.ctx.close();
+  page = await newPage(phone); await page.addInitScript(() => { delete window.showOpenFilePicker; File.prototype.arrayBuffer = Blob.prototype.arrayBuffer = async () => { throw new DOMException('x', 'NotReadableError'); }; });
+  await go(page, BASE + '#local'); await page.setInputFiles('#fileInput', V1); await sleep(1400);
+  ok((await txt(page, '#fileStatus')).includes('ดาวน์โหลดไฟล์ลงเครื่องก่อน'), 'เลือกไฟล์แบบธรรมดา (iPhone): บอกเหมือนกัน', await txt(page, '#fileStatus'));
   await page.ctx.close();
 
   await browser.close(); server.close();

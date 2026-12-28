@@ -35,9 +35,17 @@ const ENV = { TENANT_ID: 'T', CLIENT_ID: 'C', CLIENT_SECRET: 'S', FILE_LINK: 'ht
 // ย่อเวลาจำผลเช็กไฟล์จาก 30 วินาทีเหลือ 0 ให้เทสต์ไม่ต้องรอ
 const script = fs.readFileSync(path.join(SERVER, 'src/worker.js'), 'utf8').replace('CHECK_MS = 30000', 'CHECK_MS = 0');
 const options = (env = ENV, limit = 1000) => convertV4MiniflareOptions({
-  modules: true, script, compatibilityDate: '2026-12-01', port: 8790, bindings: env, outboundService: microsoft,
+  modules: true, script, compatibilityDate: '2026-12-01', port: 8791, bindings: env, outboundService: microsoft,
   ratelimits: { LOGIN_LIMIT: { namespace_id: '1001', simple: { limit, period: 60 } } },
   assets: { directory: path.join(SERVER, 'public'), binding: 'ASSETS', assetConfig: { html_handling: 'none' }, routerConfig: { has_user_worker: true, invoke_user_worker_ahead_of_assets: true } } });
+
+// ตัวกลางหน้า worker (พอร์ต 8790 → 8791) ไว้จำลองเน็ตช้า
+let slow = 0, slowApi = true;
+require('http').createServer(async (q, r) => {
+  if (slow && (slowApi || !/^\/(api|login)/.test(q.url))) await new Promise(k => setTimeout(k, slow));
+  const up = require('http').request({ port: 8791, host: '127.0.0.1', path: q.url, method: q.method, headers: q.headers }, u => { r.writeHead(u.statusCode, u.headers); u.pipe(r); });
+  up.on('error', () => r.destroy()); q.pipe(up);
+}).listen(8790);
 
 (async () => {
   const toml = fs.readFileSync(path.join(SERVER, 'wrangler.toml'), 'utf8');
@@ -118,7 +126,34 @@ const options = (env = ENV, limit = 1000) => convertV4MiniflareOptions({
   ok(cached.includes('/') && !cached.some(p => /api|login/.test(p)), 'ไฟล์ราคาและหน้ารหัสผ่านไม่ถูกเก็บในแคชของแอป', cached);
   await ctx.setOffline(true); await page.reload(); await page.waitForTimeout(800);
   ok((await txt('#count')) === 'แสดง 6 จาก 6 รายการ', 'ไม่มีเน็ต: เปิดได้ เห็นราคาล่าสุดที่โหลดไว้', await txt('#count'));
+  ok(await status('ไม่มีเน็ต แสดงราคาล่าสุดที่โหลดไว้'), 'ไม่มีเน็ต: บอกเป็นภาษาไทย', await txt('#fileStatus'));
   await ctx.setOffline(false); await page.reload(); await status('เชื่อมกับ');
+
+  section('6b. การแก้จากเว็บหลัก (PR 6) ใช้ได้ในเวอร์ชันเซิร์ฟเวอร์');
+  const tab2 = await ctx.newPage(); await tab2.goto(BASE); await tab2.waitForFunction(() => (document.querySelector('#fileStatus')?.textContent || '').includes('เชื่อมกับ'));
+  const qty = (pg, id) => pg.$eval(`input[data-qty="${id}"]`, e => e.value).catch(() => null);
+  await tab2.click('#tbody [data-act=order][data-id="M1003"]'); await page.waitForTimeout(200);
+  await page.click('[data-act=inc][data-id="M1001"]'); await page.waitForTimeout(200);
+  ok(await qty(page, 'M1003') === '1' && await qty(tab2, 'M1001') === '2', 'แอปกับแท็บเว็บเปิดพร้อมกัน: ตะกร้าไม่ทับกัน');
+  await page.focus('input[data-qty="M1001"]'); await page.keyboard.press('Control+A'); await page.keyboard.type('7');
+  ms.file = V2; ms.tag = 't5'; ms.mod = '2026-12-10T03:00:00Z';
+  await tab2.evaluate(() => window.dispatchEvent(new Event('focus'))); await tab2.waitForFunction(() => document.querySelector('#cartGrid').textContent.includes('ไม่มีในไฟล์ Excel'));
+  ok(await qty(page, 'M1001') === '7', 'อีกหน้าต่างได้ราคาใหม่ระหว่างพิมพ์จำนวน: เลขที่พิมพ์ไม่หาย');
+  await page.keyboard.press('Tab'); await page.waitForTimeout(200);
+  ok(await qty(tab2, 'M1001') === '7', 'พิมพ์เสร็จ: จำนวนไปถึงอีกหน้าต่าง');
+  ms.file = V1; ms.tag = 't6'; ms.mod = '2026-12-11T03:00:00Z';
+  await tab2.click('[data-act=del][data-id="M1003"]'); await tab2.close();
+  await recheck(); await page.waitForFunction(() => !document.querySelector('#cartGrid').textContent.includes('ไม่มีในไฟล์ Excel'));
+  // เน็ตช้า: หน่วงคำขอจาก service worker ผ่านตัวกลาง
+  slow = 9000; let t0 = Date.now();
+  await page.goto(BASE, { waitUntil: 'commit' }); await page.waitForFunction(() => window.__wm, null, { timeout: 30000 });
+  ok(Date.now() - t0 < 5000, 'เซิร์ฟเวอร์ตอบช้า 9 วินาที: เปิดได้ภายใน 5 วินาที', Date.now() - t0);
+  ok(await page.waitForFunction(() => document.querySelector('#count').textContent === 'แสดง 6 จาก 6 รายการ').then(() => true, () => false), 'เน็ตช้า: เห็นราคาที่โหลดไว้');
+  // เน็ตช้า + รหัสผ่านหมดอายุ: ต้องไปหน้าใส่รหัสผ่าน ไม่วนเปิดสำเนาในเครื่องซ้ำ
+  await ctx.clearCookies(); let navs = 0; const count = f => { if (f === page.mainFrame()) navs++; }; page.on('framenavigated', count);
+  slowApi = false; await page.goto(BASE, { waitUntil: 'commit' });
+  ok(await page.waitForSelector('input[type=password]', { timeout: 20000 }).then(() => true, () => false) && navs <= 2, 'เน็ตช้าและรหัสผ่านหมดอายุ: ไปหน้าใส่รหัสผ่านครั้งเดียว ไม่วน', navs);
+  page.off('framenavigated', count); slow = 0; slowApi = true; await enter(); await status('เชื่อมกับ');
 
   section('7. เปลี่ยนรหัสผ่านเว็บ');
   mfPw = 'ใหม่'; await mf.setOptions(options({ ...ENV, SITE_PASSWORD: mfPw }));

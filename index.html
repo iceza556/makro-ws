@@ -34,7 +34,7 @@
         <p id="today" class="text-sm text-slate-500"></p>
       </div>
       <div class="flex flex-wrap gap-2 items-center">
-        <button data-act="install" id="installBtn" class="hidden rounded-lg border border-slate-300 bg-white px-3 py-2 hover:bg-slate-50">📲 ติดตั้งแอป</button>
+        <button data-act="install" id="installBtn" class="hidden rounded-lg border border-slate-300 bg-white px-3 py-2 hover:bg-slate-50"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-0.125em;margin-right:.35em"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>ติดตั้งแอป</button>
         <select id="branch" class="border border-slate-300 rounded-lg px-3 py-2 bg-white">
           <option>สาขา หัวลำโพง</option><option>สาขา ตลิ่งชัน</option>
         </select>
@@ -337,13 +337,13 @@
 
   // ================= state =================
   const blank = () => ({ branch:'สาขา หัวลำโพง', carts:{}, data:null, file:null });
-  let S;
-  try { S = JSON.parse(localStorage.getItem(LS)) || blank(); } catch(e){ S = blank(); }
+  let S, savedRaw = null;   // savedRaw = ข้อมูลใน localStorage ที่หน้าต่างนี้อ่าน/เขียนล่าสุด
+  try { savedRaw = localStorage.getItem(LS); S = JSON.parse(savedRaw) || blank(); } catch(e){ S = blank(); }
   if (!S || typeof S !== 'object') S = blank();
   if (!S.carts || typeof S.carts !== 'object' || Array.isArray(S.carts)) S.carts = {};
   if (!S.branch || ![...$('#branch').options].some(o => o.value === S.branch)) S.branch = blank().branch;
   // ข้อมูล Excel (ใหญ่) เก็บใน IndexedDB แยกต่างหาก; localStorage เก็บแค่ ตะกร้า/สาขา/ชื่อไฟล์ จะได้ไม่เต็มจนตะกร้าบันทึกไม่ได้
-  const save = () => { try { const {data, ...rest} = S; localStorage.setItem(LS, JSON.stringify(rest)); } catch(e){ toast('⚠️ บันทึกตะกร้าไม่สำเร็จ (พื้นที่เบราว์เซอร์เต็ม)'); } };
+  const save = () => { try { const {data, ...rest} = S; const raw = JSON.stringify(rest); localStorage.setItem(LS, raw); savedRaw = raw; } catch(e){ toast('⚠️ บันทึกตะกร้าไม่สำเร็จ (พื้นที่เบราว์เซอร์เต็ม)'); } };
 
   const D = () => S.data || {products:[], cats:[], priceHist:[], round:null};
   let histOpen = false, openRounds = null, filter = 'all', catF = 'all', oCatF = 'all', tab = 'mw', active = 0, matches = [];
@@ -379,6 +379,21 @@
     });
     return [...new Set(dropped)];   // สินค้าเดียวกันอยู่หลายสาขา แจ้งชื่อครั้งเดียว
   }
+  // เปิดแอปกับแท็บเว็บพร้อมกัน ใช้ตะกร้าเดียวกัน: ก่อนแก้ตะกร้าทุกครั้ง และเมื่ออีกหน้าต่างบันทึก ให้รับตะกร้าล่าสุดมาก่อน ไม่งั้นจะเขียนทับกัน
+  let syncing = false, cartStale = false;
+  function syncCarts(){
+    let raw, o; try { raw = localStorage.getItem(LS); if (!raw || raw === savedRaw) return; o = JSON.parse(raw); } catch(e){ return; }
+    savedRaw = raw;
+    if (!o || !o.carts || typeof o.carts !== 'object' || Array.isArray(o.carts) || JSON.stringify(o.carts) === JSON.stringify(S.carts)) return;
+    S.carts = o.carts; relinkCarts();
+    if (typing()){ cartStale = true; return; }   // กำลังพิมพ์จำนวน: ไม่วาดทับ รอพิมพ์เสร็จ
+    syncing = true; try { renderCart(); } finally { syncing = false; }
+  }
+  window.addEventListener('storage', e => { if (e.key === LS) syncCarts(); });
+  window.addEventListener('focus', syncCarts);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) syncCarts(); });
+  ['click', 'change', 'keydown'].forEach(t => document.addEventListener(t, syncCarts, true));   // capture = ทำก่อนตัวจัดการปุ่มเสมอ
+  document.addEventListener('focusout', () => setTimeout(() => { if (cartStale && !typing()){ cartStale = false; renderCart(); } }));
   // ราคาร้านอื่น = ราคาอ้างอิงจาก Excel (ถ้าเป็นช่วง เช่น "109-149 บาท" ใช้ค่าสูงสุดเพื่อประมาณยอดไม่ให้ขาด)
   // อ่านเฉพาะตัวเลขที่เป็นราคาจริง ไม่เอาตัวเลขขนาด เช่น "500 กรัม 89 บาท" = 89, "109-149 บาท" = [109,149], "฿89 (500 กรัม)" = 89
   const PRICE_N = '(\\d[\\d,]*(?:\\.\\d+)?)', PRICE_RANGE = '(?:\\s*[-–~]\\s*฿?\\s*' + PRICE_N + ')?';
@@ -439,8 +454,12 @@
   function toast(m, ms){ const t=$('#toast'); setIco(t, m); t.classList.remove('hidden'); clearTimeout(toast.t); toast.t=setTimeout(()=>t.classList.add('hidden'), ms || 2200); }
 
   // ================= header =================
+  function renderToday(){ const t = new Date().toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'long',year:'numeric'}); if ($('#today').textContent !== t) $('#today').textContent = t; }
+  setInterval(renderToday, 60000);   // เปิดแอปทิ้งไว้ข้ามคืน วันที่ต้องเปลี่ยนตาม
+  window.addEventListener('focus', renderToday);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) renderToday(); });
   function renderHeader(){
-    $('#today').textContent = new Date().toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+    renderToday();
     $('#branch').value = S.branch;
     const d = D();
     $('#lastUpdate').textContent = d.round ? 'ราคารอบ ' + new Date(d.round.date).toLocaleDateString('th-TH', {day:'numeric', month:'short', year:'numeric'}) : 'ยังไม่ได้โหลดไฟล์ Excel';
@@ -509,7 +528,7 @@
           <button data-act="del" data-id="${esc(p.id)}" class="shrink-0 whitespace-nowrap border border-red-200 text-red-600 rounded-lg px-2 py-1">ลบ</button>
         </div></div>`;
     });
-    if (moved) save();
+    if (moved && !syncing) save();   // รับตะกร้าจากอีกหน้าต่าง: ไม่บันทึกกลับ กันสองหน้าต่างบันทึกสลับกันไม่จบ
     const empty = '<p class="p-6 text-center text-slate-400 text-sm">ยังไม่มีสินค้า</p>';
     $('#cartMakro').innerHTML = html.makro || empty;
     $('#cartWs').innerHTML = html.ws || empty;
@@ -773,11 +792,42 @@
     if (!data.round || data.round.date !== oldRound) openRounds = null;   // มีรอบใหม่ = กางรอบล่าสุดใหม่
     S.data = data; booting = false; S.file = {name:file.name, mod:file.lastModified, size:file.size, loaded:Date.now()};
     saveData();
+    syncCarts();
     const dropped = relinkCarts();
     save(); renderAll(); if (!$('#smartList').classList.contains('hidden')) renderSmart();
     const dup = data.dupSheets.length ? ` ⚠️ มีชีตวันที่ซ้ำ ข้ามชีต: ${data.dupSheets.join(', ')}` : '';
     if (dropped.length) toast(`อัปเดตจาก Excel แล้ว ไม่พบในไฟล์ (เก็บไว้ในตะกร้าเป็นสีเทา): ${dropped.join(', ')}${dup}`);
     else if (changed || manual || dup) toast(`อัปเดตข้อมูลจาก Excel แล้ว (${data.products.length} รายการ)${dup}`);
+  }
+  // ---------- เลือกไฟล์เอง: อ่านทันทีที่เลือก และบอกผลตรง ๆ ----------
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  const isReadErr = e => !!e && (e.name === 'NotReadableError' || e.name === 'NotFoundError');
+  const CANT_READ = 'อ่านไฟล์นี้ไม่ได้ ถ้าเลือกจาก OneDrive, Teams หรือ Google Drive ให้ดาวน์โหลดไฟล์ลงเครื่องก่อน แล้วเลือกจากโฟลเดอร์ "ดาวน์โหลด"';
+  let readFails = 0, pickSeq = 0, picking = false;
+  const cantRead = () => readFails >= (S.data ? 10 : 1);   // อ่านไม่ได้ต่อเนื่องจนไม่น่าใช่แค่กำลังบันทึก
+  // getFile = ฟังก์ชันที่คืนไฟล์ที่เลือก; คืน {f, err} (err = อ่านได้แต่เนื้อหาใช้ไม่ได้) หรือ null ถ้าเปิดอ่านไม่ได้
+  async function readPicked(getFile){
+    const my = ++pickSeq;          // เลือกไฟล์ใหม่ระหว่างที่ไฟล์ก่อนยังเปิดค้างอยู่: ใช้ไฟล์ล่าสุด ทิ้งอันเก่า
+    while (busy && !picking) await wait(50);   // รอรอบเช็กไฟล์เดิมให้จบก่อน
+    if (my !== pickSeq) return null;
+    busy = picking = true;         // ระหว่างนี้ไม่ให้การเช็กไฟล์เดิมเปลี่ยนป้ายสถานะ
+    const slow = setTimeout(() => { if (my === pickSeq) setStatus('warn', '⚠️ เปิดไฟล์นานผิดปกติ ถ้าเลือกจาก OneDrive, Teams หรือ Google Drive ให้ดาวน์โหลดไฟล์ลงเครื่องก่อน แล้วเลือกใหม่จากโฟลเดอร์ "ดาวน์โหลด"'); }, 20000);
+    try {
+      setStatus('idle', '🔄 กำลังเปิดไฟล์ที่เลือก...');
+      let f, buf;
+      for (let i = 0; ; i++){
+        try { f = await getFile(); if (my !== pickSeq) return null;
+          const mb = f.size / 1048576;
+          setStatus('idle', `🔄 กำลังอ่าน ${f.name}${mb >= 1 ? ` (${Math.round(mb)} MB)` : ''}...${mb >= 5 ? ' ไฟล์ใหญ่อาจใช้เวลาถึงครึ่งนาที เปิดหน้านี้ค้างไว้' : ''}`);
+          buf = await f.arrayBuffer(); if (my !== pickSeq) return null; break; }
+        catch(e){ if (my !== pickSeq) return null; if (!isReadErr(e)) throw e;
+          if (i){ setStatus('err', '⚠️ ' + CANT_READ); toast('⚠️ ' + CANT_READ, 10000); return null; }
+          await wait(1000); }      // Excel บนคอมอาจล็อกไฟล์อยู่ชั่วครู่ ลองอีกครั้งเดียว
+      }
+      clearTimeout(slow);
+      await wait(50);              // ให้หน้าจอแสดงสถานะก่อนเริ่มแปลงไฟล์ (ช่วงแปลงหน้าจอจะค้าง)
+      try { applyFile(buf, f, true); return {f}; } catch(err){ return {f, err}; }
+    } finally { clearTimeout(slow); if (my === pickSeq) busy = picking = false; }
   }
   // fresh = เช็คครั้งแรกหลังเชื่อม/อนุญาตไฟล์: ไฟล์ที่เปลี่ยนไปตั้งแต่ครั้งก่อนให้อ่านทันที ไม่ต้องรอให้นิ่ง
   async function check(force, fresh){
@@ -790,19 +840,22 @@
       if (force || stale){
         if (!force && !fresh){
           if (sig === failedSig) return;                                   // ไฟล์เวอร์ชันนี้อ่านไม่ได้แล้ว รอจนไฟล์เปลี่ยนอีก
-          if (sig !== pendingSig){ pendingSig = sig; pendingAt = Date.now(); setStatus('idle', '🔄 พบการแก้ไขไฟล์ Excel รอให้บันทึกเสร็จ...'); return; }
+          if (sig !== pendingSig){ pendingSig = sig; pendingAt = Date.now(); if (!cantRead()) setStatus('idle', '🔄 พบการแก้ไขไฟล์ Excel รอให้บันทึกเสร็จ...'); return; }
           if (Date.now() - pendingAt < STABLE_MS || typing()) return;      // รอให้ไฟล์นิ่ง และไม่ทับตอนกำลังพิมพ์จำนวน
         }
-        setStatus('idle', '🔄 กำลังอ่านไฟล์ Excel...');
+        if (force || !cantRead()) setStatus('idle', '🔄 กำลังอ่านไฟล์ Excel...');
         await new Promise(r => setTimeout(r, 30));                         // ให้หน้าจอแสดงสถานะก่อนเริ่มอ่าน
-        try { applyFile(await f.arrayBuffer(), f, force); failedSig = null; }
+        try { applyFile(await f.arrayBuffer(), f, force); failedSig = null; readFails = 0; }
         catch(e){ if (!(e && (e.name === 'NotReadableError' || e.name === 'NotFoundError'))) failedSig = sig; throw e; }   // ไฟล์ถูกล็อกชั่วคราว = ลองอ่านใหม่รอบหน้า
         finally { pendingSig = null; }
       }
-      setStatus('ok', `เชื่อมกับ ${f.name} อัปเดตอัตโนมัติเมื่อไฟล์เปลี่ยน`);
+      readFails = 0; setStatus('ok', `เชื่อมกับ ${f.name} อัปเดตอัตโนมัติเมื่อไฟล์เปลี่ยน`);
     } catch(e){
       if (e && e.name === 'NotAllowedError'){ stopPoll(); setStatus('warn', '⚠️ ต้องกดอนุญาตให้อ่านไฟล์ Excel อีกครั้ง', true); }
-      else if (e && (e.name === 'NotFoundError' || e.name === 'NotReadableError')) setStatus('warn', '🔄 ไฟล์กำลังถูกบันทึก/ไม่พบไฟล์ จะลองใหม่อัตโนมัติ');
+      else if (isReadErr(e)){
+        readFails++;   // ไฟล์ที่เคยอ่านได้: ช่วงแรกถือว่า Excel กำลังบันทึก ถ้ายังไม่ได้อยู่นานค่อยบอกให้ดาวน์โหลด (ยังลองใหม่ให้เบื้องหลัง)
+        if (cantRead()) setStatus('err', '⚠️ ' + (S.data ? 'แสดงราคาล่าสุดที่โหลดไว้ ' : '') + CANT_READ);
+        else setStatus('warn', '🔄 ไฟล์กำลังถูกบันทึก/ไม่พบไฟล์ จะลองใหม่อัตโนมัติ'); }
       else setStatus('err', '⚠️ ' + (e && e.message || e));
     } finally { busy = false; if (forceQueued){ forceQueued = false; check(true); } }
   }
@@ -812,7 +865,7 @@
     if (!noOd && odOn() && odApp){ if (odAcct) odLoad(true); else { const go = () => odApp.loginRedirect({scopes: OD_SCOPES, prompt: 'select_account'});
       go().catch(e => {   // ล็อกอินรอบก่อนค้าง (ปิดหน้า Microsoft กลางทาง) ล้างสถานะค้างแล้วลองใหม่
         if (e && e.errorCode === 'interaction_in_progress'){ [sessionStorage, localStorage].forEach(st => Object.keys(st).filter(k => /interaction\.status/.test(k)).forEach(k => st.removeItem(k))); return go(); }
-        throw e; }).catch(e => setStatus('err', '⚠️ ' + e.message)); }
+        throw e; }).catch(e => setStatus(isNetErr(e) ? 'warn' : 'err', '⚠️ ' + odErr(e))); }
     return; }
     if (fileHandle && needPerm){
       try { if (await fileHandle.requestPermission({mode:'read'}) === 'granted'){ await check(false, true); startPoll(); }
@@ -823,16 +876,23 @@
     if (!canPick){ $('#fileInput').click(); return; }
     try {
       const [h] = await window.showOpenFilePicker({types:[{description:'Excel', accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx','.xlsm']}}], excludeAcceptAllOption:false});
-      fileHandle = h; failedSig = pendingSig = null; saveHandle(h); odLocal = !!odAcct; await check(true); startPoll();
+      const r = await readPicked(() => h.getFile()); if (!r) return;   // เปิดอ่านไม่ได้: ไม่จำไฟล์นี้ ไฟล์เดิม (ถ้ามี) ใช้ต่อ
+      fileHandle = h; pendingSig = null; failedSig = r.err ? sigOf(r.f) : null; readFails = 0; saveHandle(h); odLocal = !!odAcct;
+      if (r.err) setStatus('err', '⚠️ ' + (r.err.message || r.err)); else setStatus('ok', `เชื่อมกับ ${r.f.name} อัปเดตอัตโนมัติเมื่อไฟล์เปลี่ยน`);
+      startPoll();
     } catch(e){ if (e && e.name !== 'AbortError') setStatus('err', '⚠️ ' + e.message); }
   }
   $('#fileInput').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
-    try { applyFile(await f.arrayBuffer(), f, true); odLocal = !!odAcct; setStatus('warn', `โหลด ${f.name} แล้ว ${window.showOpenFilePicker ? 'ถ้าแก้ไฟล์ ให้กดเลือกไฟล์ใหม่อีกครั้ง' : 'เบราว์เซอร์นี้ไม่รองรับอัปเดตอัตโนมัติ (ใช้ Chrome/Edge บนคอม)'}`); }
+    try { const r = await readPicked(async () => f); if (!r) return; if (r.err) throw r.err; odLocal = !!odAcct; setStatus('warn', `โหลด ${f.name} แล้ว ${window.showOpenFilePicker ? 'ถ้าแก้ไฟล์ ให้กดเลือกไฟล์ใหม่อีกครั้ง' : 'เบราว์เซอร์นี้ไม่รองรับอัปเดตอัตโนมัติ (ใช้ Chrome/Edge บนคอม)'}`); }
     catch(err){ setStatus('err', '⚠️ ' + err.message); }
-    e.target.value = '';
+    finally { e.target.value = ''; }
   });
   // ================= OneDrive =================
+  // เน็ตหลุด: เบราว์เซอร์/MSAL ให้ข้อความภาษาอังกฤษ (เช่น Failed to fetch) แปลงเป็นข้อความที่อ่านรู้เรื่อง
+  const isNetErr = e => !navigator.onLine || /failed to fetch|load failed|networkerror|network_error|no_network_connectivity|endpoints_resolution_error|network request failed/i.test((e && e.errorCode || '') + ' ' + (e && e.message || e));
+  const odErr = e => !isNetErr(e) ? (e && e.message || String(e))
+    : (navigator.onLine ? 'ต่อ ' + (SV ? 'เซิร์ฟเวอร์' : 'OneDrive') + ' ไม่ได้ เน็ตอาจมีปัญหา' : 'ไม่มีเน็ต') + (S.data ? ' แสดงราคาล่าสุดที่โหลดไว้' : ' และยังไม่มีราคาที่โหลดไว้ในเครื่องนี้');
   const odLink = u => { u = u.trim(); try { const q = new URL(u).searchParams.get('objectUrl'); if (q) return q; } catch(e){} return u; };   // ลิงก์จาก Teams (teams.microsoft.com/l/file/...) ใช้ที่อยู่ไฟล์ SharePoint ข้างใน
   const odShareId = u => 'u!' + btoa(unescape(encodeURIComponent(u.trim()))).replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-');
   // interactive = ผู้ใช้กดปุ่มเอง หรือเพิ่งเปิดหน้า: ถ้าต้องล็อกอินใหม่ พาไปหน้า Microsoft ได้
@@ -850,7 +910,7 @@
   // เวอร์ชันเซิร์ฟเวอร์: ขอข้อมูลไฟล์/ตัวไฟล์จากเซิร์ฟเวอร์ (ตอบรูปแบบเดียวกับ Graph) รหัสผ่านหมดอายุ = ใช้กติกาเดียวกับการเข้าสู่ระบบหมดอายุ
   async function svGet(raw, interactive){
     const r = await fetch(raw ? 'api/file' : 'api/meta', {cache: 'no-store'});
-    if (r.status === 401){ if (interactive) location.reload(); else odExpired = true; return null; }   // โหลดหน้าใหม่ = เซิร์ฟเวอร์แสดงหน้าใส่รหัสผ่าน
+    if (r.status === 401){ if (interactive) location.href = 'login'; else odExpired = true; return null; }   // ไปหน้าใส่รหัสผ่านตรง ๆ (ไม่โหลดหน้าเดิมซ้ำ: เน็ตช้าจะได้สำเนาในเครื่องแล้ววนไม่จบ)
     if (!r.ok){ const j = await r.json().catch(() => ({})); throw new Error(j.error || 'เซิร์ฟเวอร์ตอบกลับ ' + r.status); }
     odExpired = false;
     return raw ? r.arrayBuffer() : r.json();
@@ -892,8 +952,8 @@
       odFail = false;
       if (odLocal){ odLocal = false; stopPoll(); fileHandle = null; }   // กลับมาใช้ OneDrive ได้แล้ว: เลิกเช็กไฟล์ที่เลือกเอง
       setStatus('ok', `เชื่อมกับ ${it.name} บน ${SRC} อัปเดตอัตโนมัติเมื่อไฟล์เปลี่ยน`);
-    } catch(e){ odFail = true; setStatus('err', '⚠️ ' + (e && e.message || e));
-      if (odLocal) toast('⚠️ ยังโหลดจาก ' + SRC + ' ไม่ได้ ใช้ไฟล์ที่เลือกเองต่อ: ' + (e && e.message || e)); }   // ป้ายสถานะจะกลับไปแสดงไฟล์ที่เลือกเอง จึงแจ้งซ้ำเป็นข้อความเด้ง
+    } catch(e){ odFail = true; setStatus(isNetErr(e) ? 'warn' : 'err', '⚠️ ' + odErr(e));
+      if (odLocal) toast('⚠️ ยังโหลดจาก ' + SRC + ' ไม่ได้ ใช้ไฟล์ที่เลือกเองต่อ: ' + odErr(e)); }   // ป้ายสถานะจะกลับไปแสดงไฟล์ที่เลือกเอง จึงแจ้งซ้ำเป็นข้อความเด้ง
     finally { odBusy = false; }
   }
   async function odInit(){
@@ -1049,7 +1109,7 @@
     let d = null; try { d = await idb('readonly', s => s.get('data')); } catch(e){}
     if (!S.data) S.data = d || null;                                    // ถ้าระหว่างรอ ผู้ใช้เลือกไฟล์ไปแล้ว ไม่เอาข้อมูลเก่าทับ
     booting = false;
-    relinkCarts(); save();
+    syncCarts(); relinkCarts(); save();
     renderAll();
     initFile();
   })();
