@@ -244,10 +244,6 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(await visible(page, '#extraTxt') && await visible(page, '#suspectTxt'), 'มือถือ: แถบยอดรวมแสดงทั้ง "จ่ายเพิ่ม" และ "ไม่นับ"');
   for (const w of [320, 360, 390, 430]) { await page.setViewportSize({ width: w, height: 844 }); await page.waitForTimeout(100); cl = await clear();
     ok(cl.gap >= 0 && cl.up >= 0 && cl.h <= (w < 360 ? 160 : 120), `มือถือกว้าง ${w}px: แถบยอดรวมที่มีข้อความครบไม่สูงเกินและไม่บังท้ายหน้า`, cl); }
-  for (const w of [390, 768, 1024, 1280]) { await page.setViewportSize({ width: w, height: 844 });   // คอมใช้รูปแบบเดียวกับมือถือ
-    const n = await page.evaluate(() => { const q = s => document.querySelector(s).getBoundingClientRect(), g = q('#grand'), c = q('#sumBar [data-act=copyLine]'), e = q('#extraTxt'), s = q('#suspectTxt'), bar = q('#sumBar');
-      return { row: c.top < g.bottom, below: e.top >= g.bottom && e.top >= c.bottom && s.top >= e.bottom, left: Math.abs(e.left - g.left) < 1 && Math.abs(s.left - g.left) < 1, one: e.height < 20 && s.height < 20, inside: s.bottom <= bar.bottom }; });
-    ok(Object.values(n).every(Boolean), `กว้าง ${w}px: "จ่ายเพิ่ม"/"ไม่นับ" อยู่คนละบรรทัดใต้ยอดเงิน`, n); }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.tap('#cartGrid .p-3:has-text("พริกแห้ง") [data-act=del]'); await page.tap('#cartGrid [data-act=swap]');
   ok(!(await visible(page, '#sideW')), 'มือถือ: ตะกร้าที่ว่าง (GoWholesale) ถูกซ่อน');

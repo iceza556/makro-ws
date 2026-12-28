@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="เทียบราคา M/W">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link href="vendor/tailwind.css?v=77109fdb" rel="stylesheet">
+<link href="vendor/tailwind.css?v=db8ecc3a" rel="stylesheet">
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="vendor/msal-browser.min.js"></script>
 <style>
@@ -77,11 +77,11 @@
         <div id="cartOther" class="divide-y"></div>
       </div>
     </div>
-    <div id="sumBar" class="bg-slate-800 text-white rounded-xl px-3 py-2.5 sm:p-4 max-md:fixed max-md:inset-x-2 max-md:bottom-2 max-md:z-30 max-md:shadow-lg flex flex-wrap items-center justify-between gap-x-3 sm:gap-x-6 gap-y-1">
-      <div class="contents">
+    <div id="sumBar" class="bg-slate-800 text-white rounded-xl px-3 py-2.5 sm:p-4 max-md:fixed max-md:inset-x-2 max-md:bottom-2 max-md:z-30 max-md:shadow-lg flex flex-wrap items-center justify-between gap-3 max-md:gap-y-1">
+      <div class="flex min-w-0 gap-3 sm:gap-6 max-md:contents">
         <div class="shrink-0"><div class="text-xs text-slate-300">ยอดรวม<span class="max-sm:hidden">ทั้งหมด</span></div><div id="grand" class="text-lg sm:text-2xl font-bold"></div></div>
-        <div class="contents"><div class="mr-auto"><div class="text-xs text-slate-300">ประหยัด<span class="max-sm:hidden">ไปได้</span></div><div id="saved" class="text-lg sm:text-2xl font-bold text-emerald-300"></div></div>
-          <div id="extraTxt" class="hidden order-last w-full text-xs text-amber-300"></div><div id="suspectTxt" class="hidden order-last w-full text-xs text-slate-300"></div></div>
+        <div class="min-w-0 max-md:contents"><div class="max-md:mr-auto"><div class="text-xs text-slate-300">ประหยัด<span class="max-sm:hidden">ไปได้</span></div><div id="saved" class="text-lg sm:text-2xl font-bold text-emerald-300"></div></div>
+          <div id="extraTxt" class="hidden max-md:order-last max-md:w-full text-xs text-amber-300"></div><div id="suspectTxt" class="hidden max-md:order-last max-md:w-full text-xs text-slate-300"></div></div>
       </div>
       <div class="flex shrink-0 gap-2">
         <button data-act="copyLine" class="bg-emerald-500 hover:bg-emerald-600 rounded-lg px-3 py-2 text-sm sm:px-4 sm:text-base font-medium"><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:inline-block;vertical-align:-0.125em;margin-right:.35em"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>คัดลอก</button>
