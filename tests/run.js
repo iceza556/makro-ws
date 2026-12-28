@@ -466,6 +466,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await page.click('[data-act=inc][data-id="M1005"]'); await sleep(200);
   ok((await qtyOf(page, 'M1003')) === '9' && (await qtyOf(page, 'M1005')) === '2', 'กดปุ่มหลังตะกร้าถูกแก้จากที่อื่น: ได้ทั้งสองการแก้');
   ok(page.errors.length === 0, 'ไม่มี JavaScript error', page.errors);
+  ok(!('theme_color' in man.j) && (await page.getAttribute('meta[name=theme-color]', 'content').catch(() => null)) === '#d97706', 'แถบบนสีส้มจาก meta, manifest ไม่กำหนดสี (ไม่ทาแถบปุ่มของ Android)');
   await page.ctx.close();
   page = await newPage(); await page.clock.install({ time: new Date('2026-12-28T05:00:00Z') });
   await page.goto(BASE + '#local'); const day1 = await txt(page, '#today');
