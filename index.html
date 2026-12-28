@@ -161,6 +161,7 @@
   };
   const OD_SCOPES = ['Files.Read.All'];
   let odApp = null, odAcct = null, odTag = null, odBusy = false, odExpired = false;   // odExpired = การเข้าสู่ระบบหมดอายุ รอให้ผู้ใช้กดเข้าสู่ระบบใหม่เอง
+  let odFail = false, odLocal = false;   // odFail = โหลดจาก OneDrive ไม่สำเร็จล่าสุด (เช่น ไม่มีสิทธิ์ในไฟล์) → ให้เลือกไฟล์ Excel เองได้; odLocal = ล็อกอินอยู่แต่ผู้ใช้เลือกไฟล์เอง → หยุดเช็ก OneDrive อัตโนมัติ จนกว่าจะกด "โหลดจาก OneDrive"
   // ลิงก์ธรรมดาใช้ค่าข้างบน (ไม่มีราคาในโค้ด เปิดไฟล์ได้เฉพาะคนที่ล็อกอินและมีสิทธิ์)
   // ลิงก์พิเศษ #f=<ลิงก์ไฟล์> เปลี่ยนได้แค่ไฟล์ Excel และต้องเป็นไฟล์ใน SharePoint/OneDrive ของบริษัท; #f= (ว่าง) = กลับไปใช้ไฟล์หลัก; #local = ไม่ใช้ล็อกอินในเครื่องนี้
   // client ID / tenant ล็อกไว้ตามค่าในโค้ดเสมอ ไม่ให้ลิงก์ที่ส่งต่อกันมาพาไปล็อกอินกับแอป/องค์กรอื่น
@@ -453,7 +454,7 @@
     el.className = 'rounded-full px-3 py-1 ' + cls; setIco(el, msg);
     const fileLbl = needPerm && fileHandle ? '✅ อนุญาตให้อ่านไฟล์ Excel' : (fileHandle || S.file ? '📂 เปลี่ยนไฟล์ Excel' : '📂 เลือกไฟล์ Excel');
     setIco($('#connectBtn'), odOn() ? (odAcct && odExpired ? '👤 เข้าสู่ระบบ Microsoft อีกครั้ง' : odAcct ? '🔄 โหลดจาก OneDrive' : '👤 เข้าสู่ระบบ Microsoft') : fileLbl);
-    setIco($('#pickBtn'), fileLbl); $('#pickBtn').classList.toggle('hidden', !(odOn() && !odAcct));   // ยังไม่ได้ล็อกอิน (เช่น IT ยังไม่อนุมัติ) เลือกไฟล์ Excel เองได้
+    setIco($('#pickBtn'), fileLbl); $('#pickBtn').classList.toggle('hidden', !(odOn() && (!odAcct || odFail || odExpired)));   // ยังไม่ได้ล็อกอิน (เช่น IT ยังไม่อนุมัติ) หรือเปิดไฟล์จาก OneDrive ไม่ได้ (ไม่มีสิทธิ์/OneDrive ล่ม): เลือกไฟล์ Excel เองได้
     $('#reloadBtn').classList.toggle('hidden', !(fileHandle && kind === 'ok'));
   }
 
@@ -809,12 +810,12 @@
     if (!canPick){ $('#fileInput').click(); return; }
     try {
       const [h] = await window.showOpenFilePicker({types:[{description:'Excel', accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx','.xlsm']}}], excludeAcceptAllOption:false});
-      fileHandle = h; failedSig = pendingSig = null; saveHandle(h); await check(true); startPoll();
+      fileHandle = h; failedSig = pendingSig = null; saveHandle(h); odLocal = !!odAcct; await check(true); startPoll();
     } catch(e){ if (e && e.name !== 'AbortError') setStatus('err', '⚠️ ' + e.message); }
   }
   $('#fileInput').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
-    try { applyFile(await f.arrayBuffer(), f, true); setStatus('warn', `โหลด ${f.name} แล้ว ${window.showOpenFilePicker ? 'ถ้าแก้ไฟล์ ให้กดเลือกไฟล์ใหม่อีกครั้ง' : 'เบราว์เซอร์นี้ไม่รองรับอัปเดตอัตโนมัติ (ใช้ Chrome/Edge บนคอม)'}`); }
+    try { applyFile(await f.arrayBuffer(), f, true); odLocal = !!odAcct; setStatus('warn', `โหลด ${f.name} แล้ว ${window.showOpenFilePicker ? 'ถ้าแก้ไฟล์ ให้กดเลือกไฟล์ใหม่อีกครั้ง' : 'เบราว์เซอร์นี้ไม่รองรับอัปเดตอัตโนมัติ (ใช้ Chrome/Edge บนคอม)'}`); }
     catch(err){ setStatus('err', '⚠️ ' + err.message); }
     e.target.value = '';
   });
@@ -845,6 +846,7 @@
   async function odLoad(force, boot){
     if (!odAcct || odBusy) return;
     if (odExpired && !force) return;   // หมดอายุแล้ว: ไม่ลองเงียบ ๆ ซ้ำทุกนาที รอผู้ใช้กดเข้าสู่ระบบใหม่
+    if (odLocal && !force) return;     // ผู้ใช้เลือกไฟล์ Excel เองอยู่: ไม่โหลดจาก OneDrive ทับ
     odBusy = true;
     const interactive = !!(force || boot);
     const expired = () => { if (odExpired){ setStatus('warn', '⚠️ การเข้าสู่ระบบหมดอายุ กดปุ่ม "เข้าสู่ระบบ Microsoft อีกครั้ง" เพื่อโหลดราคาล่าสุด'); } };
@@ -863,8 +865,11 @@
         }
         odTag = tag;
       }
+      odFail = false;
+      if (odLocal){ odLocal = false; stopPoll(); fileHandle = null; }   // กลับมาใช้ OneDrive ได้แล้ว: เลิกเช็กไฟล์ที่เลือกเอง
       setStatus('ok', `เชื่อมกับ ${it.name} บน OneDrive อัปเดตอัตโนมัติเมื่อไฟล์เปลี่ยน`);
-    } catch(e){ setStatus('err', '⚠️ ' + (e && e.message || e)); }
+    } catch(e){ odFail = true; setStatus('err', '⚠️ ' + (e && e.message || e));
+      if (odLocal) toast('⚠️ ยังโหลดจาก OneDrive ไม่ได้ ใช้ไฟล์ที่เลือกเองต่อ: ' + (e && e.message || e)); }   // ป้ายสถานะจะกลับไปแสดงไฟล์ที่เลือกเอง จึงแจ้งซ้ำเป็นข้อความเด้ง
     finally { odBusy = false; }
   }
   async function odInit(){
