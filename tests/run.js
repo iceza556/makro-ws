@@ -1,0 +1,375 @@
+// ทดสอบเว็บ makro-ws ในเบราว์เซอร์จริง (Edge) ด้วยไฟล์ Excel สมมติ + MSAL/Graph ปลอม
+const { chromium } = require('playwright-core');
+const path = require('path');
+const http = require('http'), fs = require('fs');
+const ROOT = path.resolve(__dirname, '..'), HERE = __dirname, PORT = 8765, BASE = `http://localhost:${PORT}/makro-ws/`;
+require('./make-xlsx.js');   // สร้างไฟล์ Excel ทดสอบใหม่ทุกครั้งที่รัน
+const V1 = path.join(HERE, 'data', 'prices-v1.xlsx'), V2 = path.join(HERE, 'data', 'prices-v2.xlsx');
+const MAIN_LINK = 'https://absolutian.sharepoint.com/:x:/s/3sOffice-DepartmentofFlame/cQpJ1iIjBFqmQJHM4qLNzrqHEgUCOSXKtRG8NDNTrdTb67G28Q';
+
+// ---------- static server (เสิร์ฟที่ /makro-ws/ เหมือน GitHub Pages) ----------
+const types = {'.html':'text/html; charset=utf-8', '.js':'text/javascript', '.css':'text/css'};
+const server = http.createServer((q, r) => {
+  let p = decodeURIComponent(q.url.split('?')[0]).replace(/^\/makro-ws/, ''); if (p.endsWith('/')) p += 'index.html';
+  const f = path.join(ROOT, p);
+  if (!f.startsWith(ROOT) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
+  r.writeHead(200, {'content-type': types[path.extname(f)] || 'application/octet-stream'}); r.end(fs.readFileSync(f));
+}).listen(PORT);
+
+// ---------- tiny test harness ----------
+let pass = 0, fail = 0; const fails = [];
+const ok = (cond, name, extra) => { if (cond) { pass++; console.log('  ✔ ' + name); } else { fail++; fails.push(name); console.log('  ✘ ' + name + (extra !== undefined ? '  →  ' + JSON.stringify(extra) : '')); } };
+const section = n => console.log('\n■ ' + n);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+(async () => {
+  const browser = await chromium.launch({ executablePath: 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true });
+
+  async function newPage(opts = {}){
+    const ctx = await browser.newContext({ viewport: opts.viewport || {width: 1280, height: 900}, isMobile: !!opts.mobile, hasTouch: !!opts.mobile,
+      permissions: ['clipboard-read', 'clipboard-write'] });
+    const page = await ctx.newPage();
+    page.errors = [];
+    page.on('pageerror', e => page.errors.push(String(e)));
+    page.on('console', m => { if (m.type() === 'error' && !/fonts\.g|ERR_FAILED|net::|Failed to load resource/.test(m.text())) page.errors.push(m.text()); });
+    await ctx.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+    if (opts.stubMsal) await ctx.route('**/vendor/msal-browser.min.js', r => r.fulfill({ contentType: 'text/javascript', body: fs.readFileSync(path.join(HERE, 'msal-stub.js'), 'utf8') }));
+    // Graph ปลอม
+    ctx.graph = { tag: 'tag1', file: V1, status: [], mod: '2026-12-01T03:00:00Z', calls: [] };
+    await ctx.route(/graph\.microsoft\.com/, async r => {
+      const u = r.request().url(); ctx.graph.calls.push(u);
+      const st = ctx.graph.status.length ? ctx.graph.status.shift() : 200;
+      if (st !== 200) return r.fulfill({ status: st, body: '{}' });
+      if (u.includes('/content')) return r.fulfill({ status: 200, body: fs.readFileSync(ctx.graph.file) });
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ name: 'ราคา.xlsx', cTag: ctx.graph.tag, size: 1, lastModifiedDateTime: ctx.graph.mod }) });
+    });
+    page.ctx = ctx;
+    return page;
+  }
+  const go = async (page, url) => { await page.goto('about:blank'); await page.goto(url); await page.waitForLoadState('networkidle'); };
+  const txt = (page, sel) => page.$eval(sel, e => e.textContent.trim()).catch(() => null);
+  const visible = (page, sel) => page.$eval(sel, e => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length) && getComputedStyle(e).visibility !== 'hidden').catch(() => false);
+  const msalLog = page => page.evaluate(() => JSON.parse(localStorage.getItem('__msalLog') || '[]'));
+  const setCfg = (page, c) => page.evaluate(c => { localStorage.setItem('__msalCfg', JSON.stringify(c)); localStorage.removeItem('__msalLog'); }, c);
+  const cartNames = (page, sel) => page.$$eval(sel + ' b', bs => bs.map(b => b.textContent.trim()));
+  const qtyOf = (page, id) => page.$eval(`input[data-qty="${id}"]`, e => e.value).catch(() => null);
+
+  // =====================================================================
+  section('1. เปิดหน้าแบบ #local + โหลดไฟล์ Excel');
+  let page = await newPage();
+  await page.goto(BASE + '#local');
+  await page.waitForLoadState('networkidle');
+  ok(!(await page.evaluate(() => location.hash)), 'ลิงก์ #local ถูกล้างออกจากแถบที่อยู่');
+  ok((await txt(page, '#connectBtn')).includes('เลือกไฟล์ Excel'), 'โหมด #local: ปุ่มเป็น "เลือกไฟล์ Excel"', await txt(page, '#connectBtn'));
+  ok((await txt(page, '#cartEmpty')).includes('ตะกร้ายังว่าง'), 'ตะกร้าว่างตอนเริ่ม');
+  await page.setInputFiles('#fileInput', V1);
+  await page.waitForFunction(() => document.querySelector('#count').textContent.includes('รายการ'));
+  ok((await txt(page, '#count')) === 'แสดง 6 จาก 6 รายการ', 'ตาราง Makro/GoWholesale มี 6 รายการ', await txt(page, '#count'));
+  ok((await txt(page, '#tabON')) === '3', 'แท็บร้านอื่นมี 3 รายการ (ผักชีตลาด + บรรจุภัณฑ์ 2)', await txt(page, '#tabON'));
+  ok((await txt(page, '#lastUpdate')).includes('ราคารอบ 1 ธ.ค.'), 'หัวเว็บบอกราคารอบ 1 ธ.ค.', await txt(page, '#lastUpdate'));
+  ok(!(await txt(page, '#tbody')).includes('สินค้าเลิกขาย'), 'สินค้าที่มีแค่รอบเก่า ไม่แสดง');
+
+  section('2. ตาราง: ป้ายร้านที่ถูกกว่า, ลูกศร, ตัวกรอง, ค้นหา, หมวด');
+  const row = n => page.$eval(`#tbody tr:has(td:text-is("${n}")), #tbody tr`, () => 0).catch(() => 0);
+  const rowText = n => page.$$eval('#tbody tr', (rs, n) => (rs.find(r => r.textContent.includes(n)) || {}).textContent || '', n);
+  ok((await rowText('น้ำมันพืช')).includes('Makro ถูกกว่า ฿5.00'), 'น้ำมันพืช: Makro ถูกกว่า ฿5.00');
+  ok((await rowText('น้ำมันพืช')).includes('▲ +฿2'), 'น้ำมันพืช: ลูกศร ▲ +฿2 เทียบรอบก่อน');
+  ok((await rowText('น้ำตาลทราย')).includes('GoWholesale ถูกกว่า ฿3.00') && (await rowText('น้ำตาลทราย')).includes('▼ -฿1'), 'น้ำตาลทราย: GoWholesale ถูกกว่า ฿3.00 และ ▼ -฿1');
+  ok((await rowText('ข้าวสาร')).includes('มีเฉพาะ Makro'), 'ข้าวสาร: มีเฉพาะ Makro');
+  ok((await rowText('ไข่ไก่')).includes('มีเฉพาะ GoWholesale'), 'ไข่ไก่: มีเฉพาะ GoWholesale');
+  ok((await rowText('ซอสหอย')).includes('ราคาเท่ากัน'), 'ซอสหอย: ราคาเท่ากัน');
+  ok((await rowText('ข้าวสาร')).includes('ตก ฿30.00/กก.'), 'ข้าวสาร 5 กก.: แสดงราคาต่อ กก. ฿30.00');
+  ok((await rowText('พริกแห้ง')).includes('ตรวจขนาด'), 'หมายเหตุจาก Excel แสดงในตาราง');
+  await page.click('[data-f=makro]'); ok((await txt(page, '#count')) === 'แสดง 1 จาก 6 รายการ', 'ตัวกรอง Makro ถูกกว่า = 1', await txt(page, '#count'));
+  await page.click('[data-f=ws]'); ok((await txt(page, '#count')) === 'แสดง 2 จาก 6 รายการ', 'ตัวกรอง GoWholesale ถูกกว่า = 2', await txt(page, '#count'));
+  await page.click('[data-f=all]');
+  await page.fill('#tblSearch', 'น้ำ'); ok((await txt(page, '#count')) === 'แสดง 2 จาก 6 รายการ', 'ค้นหาในตาราง "น้ำ" = 2', await txt(page, '#count'));
+  await page.fill('#tblSearch', '2004'); ok((await txt(page, '#count')) === 'แสดง 1 จาก 6 รายการ', 'ค้นหาด้วยรหัส 2004 = 1');
+  await page.fill('#tblSearch', '');
+  await page.click('[data-cat="ของสด"]'); ok((await txt(page, '#count')) === 'แสดง 1 จาก 6 รายการ', 'กดหมวด ของสด = 1', await txt(page, '#count'));
+  await page.click('[data-cat="all"]');
+
+  section('3. กราฟราคา (เอาเมาส์ชี้ช่องราคา)');
+  await page.hover('#tbody td[data-chart="M1001"]');
+  await sleep(150);
+  const tip = await page.evaluate(() => { const t = [...document.querySelectorAll('body > div.fixed')].find(d => d.querySelector('svg') || d.textContent.includes('รอบ')); return t && !t.classList.contains('hidden') ? t.textContent : null; });
+  ok(tip && tip.includes('น้ำมันพืช') && tip.includes('2 รอบ'), 'กราฟขึ้นเมื่อชี้ช่องราคา (2 รอบ)', tip);
+
+  section('4. แท็บร้านอื่น');
+  await page.click('[data-tab=other]');
+  ok(await visible(page, '#otherSec'), 'แท็บร้านอื่นเปิดได้');
+  ok((await txt(page, '#oCount')) === 'แสดง 3 จาก 3 รายการ', 'ร้านอื่นแสดง 3 รายการ', await txt(page, '#oCount'));
+  ok((await txt(page, '#oBody')).includes('109-149 บาท') && (await txt(page, '#oBody')).includes('ตลาด'), 'ร้านอื่น: ช่วงราคา 109-149 และร้าน "ตลาด"');
+  await page.click('[data-tab=mw]');
+
+  section('5. ค้นหาด่วน + เพิ่มลงตะกร้า');
+  await page.fill('#smart', '1002');
+  ok((await txt(page, '#smartList')).includes('น้ำตาลทราย'), 'ค้นหาด่วนเจอ น้ำตาลทราย');
+  await page.press('#smart', 'Enter');
+  ok((await cartNames(page, '#cartWs')).some(n => n.includes('น้ำตาลทราย')), 'Enter เพิ่มลงตะกร้า GoWholesale (ร้านที่ถูกกว่า)');
+  ok((await page.inputValue('#smart')) === '', 'ช่องค้นหาถูกล้างหลังเพิ่ม');
+  await page.fill('#smart', 'น้ำ'); await page.press('#smart', 'ArrowDown');
+  const activeIdx = await page.$$eval('#smartList [data-pick]', ds => ds.findIndex(d => d.classList.contains('bg-slate-100')));
+  ok(activeIdx === 1, 'ลูกศรลงเลื่อนรายการที่เลือก', activeIdx);
+  await page.press('#smart', 'Escape'); ok(!(await visible(page, '#smartList')), 'Esc ปิดรายการค้นหา');
+  await page.fill('#smart', '');
+  await page.click('#tbody [data-act=order][data-id="M1001"]');
+  ok((await cartNames(page, '#cartMakro')).some(n => n.includes('น้ำมันพืช')), 'ปุ่ม + สั่งซื้อ เพิ่ม น้ำมันพืช ลงตะกร้า Makro');
+  ok((await txt(page, '#grand')) === '฿77', 'ยอดรวม ฿77 (50 + 27)', await txt(page, '#grand'));
+  ok((await txt(page, '#saved')) === '฿8', 'ประหยัด ฿8 (5 + 3)', await txt(page, '#saved'));
+
+  section('6. ปุ่ม + / − และช่องจำนวน (หยุดที่ 1)');
+  await page.click('[data-act=inc][data-id="M1001"]');
+  ok((await qtyOf(page, 'M1001')) === '2', '+ เพิ่มเป็น 2');
+  ok((await txt(page, '#grand')) === '฿127', 'ยอดรวมเป็น ฿127', await txt(page, '#grand'));
+  ok(!(await page.$eval('[data-act=dec][data-id="M1001"]', b => b.disabled)), 'จำนวน 2: ปุ่ม − กดได้');
+  await page.click('[data-act=dec][data-id="M1001"]');
+  ok((await qtyOf(page, 'M1001')) === '1', '− ลดเป็น 1');
+  ok(await page.$eval('[data-act=dec][data-id="M1001"]', b => b.disabled), 'จำนวน 1: ปุ่ม − กดไม่ได้ (disabled)');
+  ok((await page.$eval('[data-act=dec][data-id="M1001"]', b => getComputedStyle(b).opacity)) === '0.4', 'ปุ่ม − ที่กดไม่ได้เป็นสีจาง (CSS ใหม่ทำงาน)');
+  await page.$eval('[data-act=dec][data-id="M1001"]', b => b.click());
+  ok((await qtyOf(page, 'M1001')) === '1', 'กด − ตอนเป็น 1: สินค้าไม่หาย ยังเป็น 1');
+  for (const v of ['0', '-3', '']){
+    await page.fill('input[data-qty="M1001"]', v); await page.press('input[data-qty="M1001"]', 'Tab');
+    ok((await qtyOf(page, 'M1001')) === '1', `พิมพ์ "${v}" ในช่องจำนวน: เด้งกลับเป็น 1 ไม่ลบสินค้า`, await qtyOf(page, 'M1001'));
+  }
+  await page.fill('input[data-qty="M1001"]', '0.5'); await page.press('input[data-qty="M1001"]', 'Tab');
+  ok((await qtyOf(page, 'M1001')) === '0.5', 'พิมพ์ 0.5 ได้ (ทศนิยม)');
+  ok((await txt(page, '#totMakro')) === '฿25', 'ยอด Makro 0.5 × 50 = ฿25', await txt(page, '#totMakro'));
+  await page.fill('input[data-qty="M1001"]', '1'); await page.press('input[data-qty="M1001"]', 'Tab');
+
+  section('7. สลับร้าน, ราคาน่าสงสัย, ร้านอื่น, ช่วงราคา');
+  await page.click('[data-act=swap][data-id="M1002"]');
+  ok((await cartNames(page, '#cartMakro')).some(n => n.includes('น้ำตาลทราย')), 'สลับร้าน: น้ำตาลทราย ย้ายไป Makro');
+  ok((await txt(page, '#extraTxt')).includes('จ่ายเพิ่ม ฿3'), 'แสดง "จ่ายเพิ่ม ฿3"', await txt(page, '#extraTxt'));
+  ok((await txt(page, '#cartMakro')).includes('แพงกว่า GoWholesale ฿3'), 'รายการบอกว่าแพงกว่า GoWholesale ฿3');
+  await page.click('[data-act=swap][data-id="M1002"]');
+  await page.click('#tbody [data-act=order][data-id="M1006"]');
+  ok((await txt(page, '#suspectTxt')).includes('ไม่นับ 1 รายการ'), 'ราคาต่างกันเกินครึ่ง: ไม่นับในยอดประหยัด', await txt(page, '#suspectTxt'));
+  ok((await txt(page, '#cartWs')).includes('ตรวจสอบราคา'), 'ป้าย "ตรวจสอบราคา" ขึ้น');
+  await page.click('#tbody [data-act=order][data-id="M1005"]');
+  ok((await cartNames(page, '#cartMakro')).some(n => n.includes('ซอสหอย')), 'ราคาเท่ากัน: ลงตะกร้า Makro');
+  await page.click('[data-tab=other]');
+  await page.click('#oBody tr:has-text("ผักชีตลาด") [data-act=order]');
+  await page.click('#oBody tr:has-text("แก้ว 16oz") [data-act=order]');
+  await page.click('[data-tab=mw]');
+  ok(await visible(page, '#sideO'), 'ตะกร้าร้านอื่นแสดง');
+  ok((await txt(page, '#totOther')) === '฿234', 'ร้านอื่น 85 + 149 (ใช้ค่าสูงสุดของช่วง) = ฿234', await txt(page, '#totOther'));
+
+  section('8. คัดลอกข้อความ LINE + ยกเลิก');
+  await page.click('[data-act=copyLine]');
+  await sleep(300);
+  const clip = await page.evaluate(() => navigator.clipboard.readText());
+  ok(clip.startsWith('สาขา หัวลำโพง | '), 'ข้อความขึ้นต้นด้วยสาขาและวันที่', clip.split('\n')[0]);
+  ok(clip.includes('[ Makro ]') && clip.includes('[ GoWholesale ]') && clip.includes('[ ตลาด ]') && clip.includes('[ ร้านอื่น ]'), 'ข้อความแยกหัวข้อตามร้าน');
+  ok(clip.includes('- น้ำมันพืช 1 ล.  x1  ฿50') && clip.includes('- ผักชีตลาด  1 กก.  ฿85'), 'บรรทัดสินค้า: ชื่อ ขนาด จำนวน ราคา', clip);
+  ok(/แก้ว 16oz.*~฿149/.test(clip) && clip.includes('รวมทั้งหมด ประมาณ'), 'ช่วงราคา: มี ~ และยอดรวม "ประมาณ"');
+  ok(/- น้ำตาลทราย 1 กก\.  1 กก\.|น้ำตาลทราย/.test(clip), 'มีน้ำตาลทราย');
+  ok((await txt(page, '#cartEmpty')).includes('ตะกร้ายังว่าง') && await visible(page, '#cartEmpty'), 'คัดลอกแล้วล้างตะกร้า');
+  ok(await visible(page, '#undoBar'), 'แถบ "ยกเลิก" ขึ้น');
+  await page.click('[data-act=undoClear]');
+  ok((await page.$$('#cartGrid input[data-qty]')).length === 6, 'กดยกเลิก: สินค้า 6 รายการกลับมา', (await page.$$('#cartGrid input[data-qty]')).length);
+
+  section('9. ล้างตะกร้า + ยกเลิก, ลบ, สาขา');
+  await page.click('[data-act=clearCart]');
+  ok(await visible(page, '#cartEmpty'), 'ล้างตะกร้าแล้วว่าง');
+  await page.click('[data-act=undoClear]');
+  ok((await page.$$('#cartGrid input[data-qty]')).length === 6, 'ยกเลิกล้างตะกร้า: กลับมา 6 รายการ');
+  await page.click('[data-act=del][data-id="M1005"]');
+  ok(!(await cartNames(page, '#cartMakro')).some(n => n.includes('ซอสหอย')), 'ลบ ซอสหอย ออกจากตะกร้า');
+  await page.selectOption('#branch', 'สาขา ตลิ่งชัน');
+  ok(await visible(page, '#cartEmpty'), 'เปลี่ยนสาขา: ตะกร้าแยกกัน (ว่าง)');
+  await page.click('#tbody [data-act=order][data-id="G2004"]');
+  await page.selectOption('#branch', 'สาขา หัวลำโพง');
+  ok((await page.$$('#cartGrid input[data-qty]')).length === 5, 'กลับสาขาเดิม: ตะกร้าเดิมยังอยู่ 5 รายการ');
+
+  section('10. ประวัติราคา');
+  ok((await txt(page, '#histCount')) === '(เปลี่ยนราคา 2 ครั้ง)', 'ประวัติ: เปลี่ยนราคา 2 ครั้ง', await txt(page, '#histCount'));
+  await page.click('[data-act=goHist]');
+  ok(await visible(page, '#histBody'), 'กด "ดูประวัติราคา" เปิดประวัติ');
+  const hist = await txt(page, '#histBody');
+  ok(hist.includes('น้ำมันพืช') && hist.includes('▲ แพงขึ้น 2 บาท') && hist.includes('น้ำตาลทราย') && hist.includes('▼ ถูกลง 1 บาท'), 'ประวัติแสดงขึ้น/ลงถูกต้อง');
+  ok(hist.includes('24 พ.ย.') && hist.includes('1 ธ.ค.'), 'ช่วงวันที่รอบ 24 พ.ย. – 1 ธ.ค.', hist.slice(0, 80));
+
+  section('11. โหลดหน้าใหม่: ข้อมูลและตะกร้ายังอยู่');
+  await page.reload(); await page.waitForLoadState('networkidle');
+  await page.waitForFunction(() => document.querySelectorAll('#cartGrid input[data-qty]').length > 0);
+  ok((await page.$$('#cartGrid input[data-qty]')).length === 5, 'ตะกร้า 5 รายการยังอยู่หลังโหลดใหม่');
+  ok((await txt(page, '#count')) === 'แสดง 6 จาก 6 รายการ', 'ข้อมูล Excel ยังอยู่ (จาก IndexedDB)');
+  ok(!(await txt(page, '#cartGrid')).includes('ไม่มีในไฟล์ Excel'), 'ไม่มีรายการสีเทาหลังโหลดใหม่');
+
+  section('12. ไฟล์ใหม่ที่ไม่มีสินค้าบางตัว → สีเทา แล้วกลับมาเอง');
+  await page.setInputFiles('#fileInput', V2);
+  await page.waitForFunction(() => document.querySelector('#cartGrid').textContent.includes('ไม่มีในไฟล์ Excel'));
+  ok(true, 'น้ำตาลทราย กลายเป็นสีเทา "ไม่มีในไฟล์ Excel"');
+  ok((await txt(page, '#toast')).includes('น้ำตาลทราย'), 'ข้อความเด้งบอกชื่อสินค้าที่หาย', await txt(page, '#toast'));
+  ok((await txt(page, '#grand')) === '฿291', 'ยอดรวมไม่นับรายการสีเทา (50 + 7 + 85 + 149 = ฿291)', await txt(page, '#grand'));
+  const clip2 = await (async () => { await page.click('[data-act=copyLine]'); await sleep(300); return page.evaluate(() => navigator.clipboard.readText()); })();
+  ok(!clip2.includes('น้ำตาลทราย'), 'คัดลอก: ไม่ส่งรายการสีเทา');
+  ok((await txt(page, '#cartGrid')).includes('น้ำตาลทราย'), 'หลังคัดลอก: รายการสีเทายังเก็บไว้');
+  await page.click('[data-act=undoClear]');
+  await page.setInputFiles('#fileInput', V1);
+  await page.waitForFunction(() => !document.querySelector('#cartGrid').textContent.includes('ไม่มีในไฟล์ Excel'));
+  ok((await cartNames(page, '#cartWs')).some(n => n.includes('น้ำตาลทราย')), 'เลือกไฟล์ที่ถูกกลับมา: น้ำตาลทรายกลับมาใช้ได้');
+  await page.setInputFiles('#fileInput', V2);
+  await page.waitForFunction(() => document.querySelector('[data-act=delMissing]'));
+  await page.click('[data-act=delMissing]');
+  ok(!(await txt(page, '#cartGrid')).includes('น้ำตาลทราย'), 'ปุ่มลบรายการสีเทาใช้ได้');
+  ok(page.errors.length === 0, 'ไม่มี JavaScript error ตลอดการทดสอบส่วนนี้', page.errors);
+  await page.ctx.close();
+
+  // =====================================================================
+  section('13. มือถือ (390×844)');
+  page = await newPage({ viewport: {width: 390, height: 844}, mobile: true });
+  await page.goto(BASE + '#local'); await page.waitForLoadState('networkidle');
+  await page.setInputFiles('#fileInput', V1);
+  await page.waitForFunction(() => document.querySelector('#mobileProducts article'));
+  ok(await visible(page, '#mobileProducts'), 'มือถือ: แสดงการ์ดสินค้า');
+  ok(!(await visible(page, '#tbody')), 'มือถือ: ซ่อนตาราง');
+  await page.tap('#mobileProducts article:has-text("น้ำมันพืช") [data-act=order]');
+  ok((await page.$eval('#sumBar', e => getComputedStyle(e).position)) === 'fixed', 'มือถือ: แถบยอดรวมติดด้านล่างจอ');
+  const sb = await page.$eval('#sumBar', e => e.getBoundingClientRect().bottom);
+  ok(sb <= 844 && sb > 800, 'มือถือ: แถบยอดรวมอยู่ล่างสุดของจอ', sb);
+  ok(await page.$eval('body', b => b.classList.contains('max-md:pb-32')), 'มือถือ: เว้นที่ท้ายหน้าไม่ให้แถบบังรายการ');
+  ok(!(await visible(page, '#sideW')), 'มือถือ: ตะกร้าที่ว่าง (GoWholesale) ถูกซ่อน');
+  const ov = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
+  ok(!ov, 'มือถือ: หน้าไม่ล้นแนวนอน');
+  await page.tap('#mobileProducts article:has-text("น้ำมันพืช") [data-chart]');
+  ok(await page.evaluate(() => [...document.querySelectorAll('body > div.fixed')].some(d => d.querySelector('svg') && !d.classList.contains('hidden'))), 'มือถือ: แตะช่องราคาเปิดกราฟ');
+  ok(page.errors.length === 0, 'มือถือ: ไม่มี JavaScript error', page.errors);
+  await page.ctx.close();
+
+  // =====================================================================
+  section('14. ลิงก์พิเศษ #f= / #c= / #t= (MSAL ปลอม)');
+  page = await newPage({ stubMsal: true });
+  await page.goto(BASE); await setCfg(page, { accounts: [] });
+  await go(page, BASE + '#f=' + encodeURIComponent('https://evil.sharepoint.com/:x:/s/x/abc') + '&c=bad-client&t=bad-tenant');
+  ok((await txt(page, '#toast')).includes('ไม่ใช่ไฟล์ใน SharePoint ของบริษัท'), 'ลิงก์ไฟล์นอกบริษัท: ขึ้นข้อความเตือน', await txt(page, '#toast'));
+  ok(!(await visible(page, '#odCustom')), 'ลิงก์ไฟล์นอกบริษัท: ไม่ใช้ (ไม่มีป้ายลิงก์พิเศษ)');
+  let L = await msalLog(page);
+  ok(L.find(x => x[0] === 'ctor' && x[1] === '94f22076-1c9e-4535-bcd2-70d3ac99e23a' && x[2].endsWith('b90fa294-8084-4d8c-852e-e80493693487')), 'c= / t= ในลิงก์ไม่มีผล: ใช้ client ID / tenant ในโค้ด', L);
+  ok(!(await page.evaluate(() => location.hash)), 'ลิงก์ถูกล้างออกจากแถบที่อยู่');
+  for (const [name, link] of [['ชื่อเว็บหลอก absolutian.sharepoint.com.evil.com', 'https://absolutian.sharepoint.com.evil.com/x'], ['http:// (ไม่ใช่ https)', 'http://absolutian.sharepoint.com/x'], ['javascript:', 'javascript:alert(1)']]){
+    await go(page, BASE + '#f=' + encodeURIComponent(link));
+    ok(!(await visible(page, '#odCustom')) && (await txt(page, '#toast')).includes('ไม่ใช่ไฟล์'), 'ไม่ยอมรับ ' + name);
+  }
+  await setCfg(page, { accounts: [{ username: 'test' }] });
+  const COMPANY = 'https://absolutian.sharepoint.com/:x:/s/Other/abcdef';
+  await go(page, BASE + '#f=' + encodeURIComponent(COMPANY));
+  await page.waitForFunction(() => document.querySelector('#fileStatus').textContent.includes('OneDrive'));
+  ok(await visible(page, '#odCustom'), 'ลิงก์ไฟล์บริษัท: ขึ้นป้าย "ใช้ไฟล์ Excel จากลิงก์พิเศษ"');
+  ok((await page.$eval('#odCustom', e => e.title)) === COMPANY, 'ชี้ที่ป้ายเห็นลิงก์ไฟล์');
+  const shareOf = u => { const m = u.match(/shares\/u!([^/]+)\//); return m && Buffer.from(m[1].replace(/_/g, '/').replace(/-/g, '+'), 'base64').toString(); };
+  ok(page.ctx.graph.calls.some(u => shareOf(u) === COMPANY), 'โหลดไฟล์จากลิงก์พิเศษจริง', page.ctx.graph.calls.map(shareOf));
+  page.ctx.graph.calls = [];
+  await Promise.all([page.waitForNavigation(), page.click('[data-act=odReset]')]);
+  await page.waitForLoadState('networkidle');
+  ok(!(await visible(page, '#odCustom')), 'กด "กลับไปใช้ไฟล์หลัก": ป้ายหายไป');
+  ok(page.ctx.graph.calls.some(u => shareOf(u) === MAIN_LINK), 'กลับไปโหลดไฟล์หลัก', page.ctx.graph.calls.map(shareOf));
+  await page.evaluate(() => localStorage.setItem('makroWs.od', JSON.stringify({f: 'https://evil.sharepoint.com/x', c: 'old', t: 'old'})));
+  await setCfg(page, { accounts: [] });
+  await page.reload(); await page.waitForLoadState('networkidle');
+  ok((await page.evaluate(() => localStorage.getItem('makroWs.od'))) === '{}', 'เครื่องที่จำค่าเก่า (c/t/ไฟล์นอกบริษัท): ล้างทิ้งเอง', await page.evaluate(() => localStorage.getItem('makroWs.od')));
+  L = await msalLog(page); ok(L.some(x => x[0] === 'ctor' && x[1] === '94f22076-1c9e-4535-bcd2-70d3ac99e23a'), 'หลังล้าง: ใช้ client ID ในโค้ด');
+  await page.evaluate(() => { location.hash = '#local'; });
+  await page.waitForLoadState('networkidle'); await sleep(500);
+  ok(/ไฟล์ Excel/.test(await txt(page, '#connectBtn')) && !(await txt(page, '#connectBtn')).includes('Microsoft'), 'วาง #local ในแท็บที่เปิดอยู่: โหลดใหม่เป็นโหมดเลือกไฟล์เอง', await txt(page, '#connectBtn'));
+  await go(page, BASE + '#f=');
+  ok((await txt(page, '#connectBtn')).includes('Microsoft'), 'เปิด #f= (ว่าง): กลับมาใช้โหมด Microsoft', await txt(page, '#connectBtn'));
+  ok(page.errors.length === 0, 'ไม่มี JavaScript error', page.errors);
+  await page.ctx.close();
+
+  // =====================================================================
+  section('15. OneDrive: ล็อกอินอยู่แล้ว โหลดไฟล์, อัปเดต, กันพิมพ์ทับ');
+  page = await newPage({ stubMsal: true });
+  await page.goto(BASE); await setCfg(page, { accounts: [{ username: 'test' }] });
+  await page.reload(); await page.waitForLoadState('networkidle');
+  await page.waitForFunction(() => document.querySelector('#fileStatus').textContent.includes('OneDrive'));
+  ok((await txt(page, '#fileStatus')).includes('เชื่อมกับ ราคา.xlsx บน OneDrive'), 'โหลดไฟล์จาก OneDrive สำเร็จ', await txt(page, '#fileStatus'));
+  ok((await txt(page, '#connectBtn')).includes('โหลดจาก OneDrive'), 'ปุ่มเป็น "โหลดจาก OneDrive"');
+  ok((await txt(page, '#count')) === 'แสดง 6 จาก 6 รายการ', 'ข้อมูลจาก OneDrive ครบ 6 รายการ');
+  await page.click('#tbody [data-act=order][data-id="M1002"]');
+  page.ctx.graph.tag = 'tag2'; page.ctx.graph.file = V2; page.ctx.graph.mod = '2026-12-02T03:00:00Z';
+  await page.focus('input[data-qty="M1002"]');
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await sleep(500);
+  ok(!(await txt(page, '#cartGrid')).includes('ไม่มีในไฟล์ Excel'), 'กำลังพิมพ์จำนวน: ไม่โหลดไฟล์ใหม่ทับ');
+  ok((await page.evaluate(() => document.activeElement && document.activeElement.dataset.qty)) === 'M1002', 'ช่องที่กำลังพิมพ์ยังมีเคอร์เซอร์อยู่');
+  await page.click('h1');
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await page.waitForFunction(() => document.querySelector('#cartGrid').textContent.includes('ไม่มีในไฟล์ Excel'), null, {timeout: 4000}).catch(() => {});
+  ok((await txt(page, '#cartGrid')).includes('ไม่มีในไฟล์ Excel'), 'เลิกพิมพ์แล้ว: รอบถัดไปโหลดไฟล์ใหม่');
+  page.ctx.graph.calls = [];
+  await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await sleep(400);
+  ok(!page.ctx.graph.calls.some(u => u.includes('/content')), 'ไฟล์ไม่เปลี่ยน: ไม่ดาวน์โหลดซ้ำ', page.ctx.graph.calls);
+
+  section('16. OneDrive: เน็ตหลุด / 401 / 403');
+  await setCfg(page, { accounts: [{ username: 'test' }], silent: 'net' });
+  await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await sleep(400);
+  L = await msalLog(page);
+  ok((await txt(page, '#fileStatus')).includes('no_network_connectivity'), 'เน็ตหลุด: แจ้ง error ในป้ายสถานะ', await txt(page, '#fileStatus'));
+  ok(!L.some(x => x[0] === 'acquireTokenRedirect'), 'เน็ตหลุด: ไม่พาไปหน้าล็อกอิน', L);
+  ok(page.url().startsWith(BASE), 'ยังอยู่หน้าเดิม');
+  await setCfg(page, { accounts: [{ username: 'test' }] });
+  page.ctx.graph.status = [401];
+  await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await sleep(500);
+  L = await msalLog(page);
+  ok(L.some(x => x[0] === 'silent' && x[2] === true), '401: ขอ token ใหม่ (forceRefresh)', L);
+  ok((await txt(page, '#fileStatus')).includes('เชื่อมกับ'), '401 แล้วลองใหม่สำเร็จ', await txt(page, '#fileStatus'));
+  page.ctx.graph.status = [403];
+  await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await sleep(400);
+  ok((await txt(page, '#fileStatus')).includes('ไม่มีสิทธิ์เปิดไฟล์'), '403: บอกว่าไม่มีสิทธิ์', await txt(page, '#fileStatus'));
+  page.ctx.graph.status = [401, 401];
+  await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await sleep(400);
+  ok((await txt(page, '#fileStatus')).includes('การเข้าสู่ระบบหมดอายุ'), '401 สองครั้ง: บอกว่าการเข้าสู่ระบบหมดอายุ', await txt(page, '#fileStatus'));
+
+  section('17. OneDrive: การเข้าสู่ระบบหมดอายุระหว่างใช้งาน');
+  await setCfg(page, { accounts: [{ username: 'test' }], silent: 'ire' });
+  await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await sleep(400);
+  L = await msalLog(page);
+  ok(!L.some(x => x[0] === 'acquireTokenRedirect'), 'เช็กอัตโนมัติ: ไม่พาไปหน้าล็อกอินเอง', L);
+  ok((await txt(page, '#fileStatus')).includes('การเข้าสู่ระบบหมดอายุ'), 'ป้ายสถานะ: การเข้าสู่ระบบหมดอายุ', await txt(page, '#fileStatus'));
+  ok((await txt(page, '#connectBtn')).includes('เข้าสู่ระบบ Microsoft อีกครั้ง'), 'ปุ่มเปลี่ยนเป็น "เข้าสู่ระบบ Microsoft อีกครั้ง"', await txt(page, '#connectBtn'));
+  const n1 = (await msalLog(page)).filter(x => x[0] === 'silent').length;
+  await page.evaluate(() => { window.dispatchEvent(new Event('focus')); document.dispatchEvent(new Event('visibilitychange')); }); await sleep(400);
+  ok((await msalLog(page)).filter(x => x[0] === 'silent').length === n1, 'หมดอายุแล้ว: ไม่ลองต่ออายุซ้ำเอง');
+  await page.click('#connectBtn'); await sleep(300);
+  ok((await msalLog(page)).some(x => x[0] === 'acquireTokenRedirect'), 'กดปุ่มเอง: พาไปหน้าล็อกอิน');
+  await setCfg(page, { accounts: [{ username: 'test' }], silent: 'ire' });
+  await page.reload(); await page.waitForLoadState('networkidle'); await sleep(300);
+  ok((await msalLog(page)).some(x => x[0] === 'acquireTokenRedirect'), 'เปิดหน้าใหม่ตอนหมดอายุ: พาไปหน้าล็อกอิน');
+  ok(page.errors.length === 0, 'ไม่มี JavaScript error', page.errors);
+  await page.ctx.close();
+
+  section('18. OneDrive: กลับจากหน้า Microsoft แบบไม่สำเร็จ / MSAL พัง');
+  page = await newPage({ stubMsal: true });
+  await page.goto(BASE); await setCfg(page, { accounts: [], redirectThrows: true });
+  await page.reload(); await page.waitForLoadState('networkidle');
+  ok((await txt(page, '#toast')).includes('เข้าสู่ระบบ Microsoft ไม่สำเร็จ'), 'กดยกเลิกล็อกอิน: ข้อความเด้งบอก', await txt(page, '#toast'));
+  ok((await txt(page, '#connectBtn')).includes('เข้าสู่ระบบ Microsoft'), 'กดยกเลิก: ปุ่มเข้าสู่ระบบ Microsoft ยังอยู่', await txt(page, '#connectBtn'));
+  ok(await visible(page, '#pickBtn'), 'กดยกเลิก: ปุ่มเลือกไฟล์ Excel เองก็มีให้');
+  await page.click('#connectBtn'); await sleep(300);
+  ok((await msalLog(page)).some(x => x[0] === 'loginRedirect'), 'กดยกเลิกแล้ว: กดล็อกอินใหม่ได้ทันที');
+  await setCfg(page, { accounts: [{ username: 'test' }], redirectThrows: true });
+  await page.reload(); await page.waitForLoadState('networkidle');
+  await page.waitForFunction(() => document.querySelector('#fileStatus').textContent.includes('OneDrive'), null, {timeout: 4000}).catch(() => {});
+  ok((await txt(page, '#fileStatus')).includes('เชื่อมกับ ราคา.xlsx บน OneDrive'), 'กดยกเลิก แต่มีบัญชีค้างอยู่: โหลดไฟล์ต่อได้', await txt(page, '#fileStatus'));
+  await setCfg(page, { initThrows: true });
+  await page.reload(); await page.waitForLoadState('networkidle');
+  ok((await txt(page, '#toast')).includes('ใช้ไม่ได้ในตอนนี้'), 'MSAL พัง: ข้อความเด้งบอก', await txt(page, '#toast'));
+  ok((await txt(page, '#connectBtn')).includes('ไฟล์ Excel'), 'MSAL พัง: ปุ่มกลายเป็นเลือกไฟล์ Excel', await txt(page, '#connectBtn'));
+  ok(page.errors.length === 0, 'ไม่มี JavaScript error', page.errors);
+  await page.ctx.close();
+
+  section('19. MSAL จริง (ไม่ปลอม): หน้าเปิดได้ ไม่ error');
+  page = await newPage();
+  await page.goto(BASE); await page.waitForLoadState('networkidle'); await sleep(500);
+  ok((await txt(page, '#connectBtn')).includes('เข้าสู่ระบบ Microsoft'), 'MSAL จริง: ปุ่มเข้าสู่ระบบ Microsoft', await txt(page, '#connectBtn'));
+  ok(page.errors.length === 0, 'MSAL จริง: ไม่มี JavaScript error', page.errors);
+  await page.ctx.close();
+
+  await browser.close(); server.close();
+  console.log(`\n==== ผ่าน ${pass} / ${pass + fail} ====`);
+  if (fails.length) console.log('ไม่ผ่าน:\n - ' + fails.join('\n - '));
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error('TEST CRASH', e); server.close(); process.exit(2); });

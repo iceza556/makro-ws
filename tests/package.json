@@ -1,0 +1,11 @@
+{
+  "name": "makro-ws-tests",
+  "private": true,
+  "description": "ทดสอบ index.html ใน Edge ด้วยไฟล์ Excel สมมติ (ราคาไม่ใช่ของจริง)",
+  "scripts": {
+    "test": "node run.js"
+  },
+  "dependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}
