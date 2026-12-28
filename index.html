@@ -160,7 +160,7 @@
     tenant: 'b90fa294-8084-4d8c-852e-e80493693487'   // Directory (tenant) ID ของบริษัท
   };
   const OD_SCOPES = ['Files.Read.All'];
-  let odApp = null, odAcct = null, odTag = null, odBusy = false;
+  let odApp = null, odAcct = null, odTag = null, odBusy = false, odExpired = false;   // odExpired = การเข้าสู่ระบบหมดอายุ รอให้ผู้ใช้กดเข้าสู่ระบบใหม่เอง
   // ลิงก์ธรรมดาใช้ค่าข้างบน (ไม่มีราคาในโค้ด เปิดไฟล์ได้เฉพาะคนที่ล็อกอินและมีสิทธิ์)
   // ลิงก์พิเศษ #f=<ลิงก์ไฟล์> เปลี่ยนได้แค่ไฟล์ Excel และต้องเป็นไฟล์ใน SharePoint/OneDrive ของบริษัท; #f= (ว่าง) = กลับไปใช้ไฟล์หลัก; #local = ไม่ใช้ล็อกอินในเครื่องนี้
   // client ID / tenant ล็อกไว้ตามค่าในโค้ดเสมอ ไม่ให้ลิงก์ที่ส่งต่อกันมาพาไปล็อกอินกับแอป/องค์กรอื่น
@@ -452,7 +452,7 @@
     const el = $('#fileStatus'), cls = {ok:'bg-emerald-50 text-emerald-700', warn:'bg-amber-50 text-amber-700', err:'bg-red-50 text-red-700', idle:'bg-slate-100 text-slate-600'}[kind];
     el.className = 'rounded-full px-3 py-1 ' + cls; setIco(el, msg);
     const fileLbl = needPerm && fileHandle ? '✅ อนุญาตให้อ่านไฟล์ Excel' : (fileHandle || S.file ? '📂 เปลี่ยนไฟล์ Excel' : '📂 เลือกไฟล์ Excel');
-    setIco($('#connectBtn'), odOn() ? (odAcct ? '🔄 โหลดจาก OneDrive' : '👤 เข้าสู่ระบบ Microsoft') : fileLbl);
+    setIco($('#connectBtn'), odOn() ? (odAcct && odExpired ? '👤 เข้าสู่ระบบ Microsoft อีกครั้ง' : odAcct ? '🔄 โหลดจาก OneDrive' : '👤 เข้าสู่ระบบ Microsoft') : fileLbl);
     setIco($('#pickBtn'), fileLbl); $('#pickBtn').classList.toggle('hidden', !(odOn() && !odAcct));   // ยังไม่ได้ล็อกอิน (เช่น IT ยังไม่อนุมัติ) เลือกไฟล์ Excel เองได้
     $('#reloadBtn').classList.toggle('hidden', !(fileHandle && kind === 'ok'));
   }
@@ -821,29 +821,36 @@
   // ================= OneDrive =================
   const odLink = u => { u = u.trim(); try { const q = new URL(u).searchParams.get('objectUrl'); if (q) return q; } catch(e){} return u; };   // ลิงก์จาก Teams (teams.microsoft.com/l/file/...) ใช้ที่อยู่ไฟล์ SharePoint ข้างใน
   const odShareId = u => 'u!' + btoa(unescape(encodeURIComponent(u.trim()))).replace(/=+$/, '').replace(/\//g, '_').replace(/\+/g, '-');
-  async function odToken(refresh){
+  // interactive = ผู้ใช้กดปุ่มเอง หรือเพิ่งเปิดหน้า: ถ้าต้องล็อกอินใหม่ พาไปหน้า Microsoft ได้
+  // ตอนเช็กอัตโนมัติ (ทุก 1 นาที / สลับกลับมาที่แท็บ) ไม่พาออกจากหน้าเอง แค่ตั้ง odExpired ให้ผู้ใช้กดเข้าสู่ระบบใหม่
+  async function odToken(refresh, interactive){
     const req = {scopes: OD_SCOPES, account: odAcct, forceRefresh: !!refresh};
-    try { return (await odApp.acquireTokenSilent(req)).accessToken; }
+    try { const t = (await odApp.acquireTokenSilent(req)).accessToken; odExpired = false; return t; }
     catch(e){
-      // พาไปล็อกอินใหม่เฉพาะเมื่อ Microsoft บอกว่าต้องล็อกอินจริง ๆ (เน็ตหลุด/timeout = แจ้ง error แล้วลองใหม่รอบหน้า ไม่พาออกจากหน้า)
-      if (e instanceof msal.InteractionRequiredAuthError){ await odApp.acquireTokenRedirect(req); return null; }
-      throw e;
+      // เน็ตหลุด/timeout = แจ้ง error แล้วลองใหม่รอบหน้า; ต้องล็อกอินใหม่จริง ๆ เท่านั้นถึงจะพาไปหน้า Microsoft
+      if (!(e instanceof msal.InteractionRequiredAuthError)) throw e;
+      if (interactive){ await odApp.acquireTokenRedirect(req); return null; }
+      odExpired = true; return null;
     }
   }
-  async function odGet(path, raw){
+  async function odGet(path, raw, interactive){
     const go = t => fetch('https://graph.microsoft.com/v1.0' + path, {headers: {Authorization: 'Bearer ' + t}});
-    let t = await odToken(); if (!t) return null;
+    let t = await odToken(false, interactive); if (!t) return null;
     let r = await go(t);
-    if (r.status === 401){ t = await odToken(true); if (!t) return null; r = await go(t); }   // token หมดอายุ: ขอใหม่แล้วลองอีกครั้ง
+    if (r.status === 401){ t = await odToken(true, interactive); if (!t) return null; r = await go(t); }   // token หมดอายุ: ขอใหม่แล้วลองอีกครั้ง
     if (!r.ok) throw new Error('OneDrive ตอบกลับ ' + r.status + (r.status === 404 ? ' (ไม่พบไฟล์ ตรวจลิงก์อีกครั้ง)' : r.status === 403 ? ' (บัญชีนี้ไม่มีสิทธิ์เปิดไฟล์)' : r.status === 401 ? ' (การเข้าสู่ระบบหมดอายุ ลองโหลดหน้าใหม่)' : ''));
     return raw ? r.arrayBuffer() : r.json();
   }
-  async function odLoad(force){
+  // force = ผู้ใช้กดปุ่มเอง, boot = เพิ่งเปิดหน้า: สองกรณีนี้พาไปล็อกอินใหม่ได้ถ้าหมดอายุ
+  async function odLoad(force, boot){
     if (!odAcct || odBusy) return;
+    if (odExpired && !force) return;   // หมดอายุแล้ว: ไม่ลองเงียบ ๆ ซ้ำทุกนาที รอผู้ใช้กดเข้าสู่ระบบใหม่
     odBusy = true;
+    const interactive = !!(force || boot);
+    const expired = () => { if (odExpired){ setStatus('warn', '⚠️ การเข้าสู่ระบบหมดอายุ กดปุ่ม "เข้าสู่ระบบ Microsoft อีกครั้ง" เพื่อโหลดราคาล่าสุด'); } };
     try {
       const base = '/shares/' + odShareId(odLink(OD.fileLink)) + '/driveItem';
-      const it = await odGet(base + '?$select=name,eTag,cTag,size,lastModifiedDateTime'); if (!it) return;
+      const it = await odGet(base + '?$select=name,eTag,cTag,size,lastModifiedDateTime', false, interactive); if (!it) return expired();
       const lm = Date.parse(it.lastModifiedDateTime) || Date.now();   // เวลาแก้ไขล่าสุดของไฟล์บน OneDrive
       const tag = it.cTag || it.eTag;
       if (force || tag !== odTag){
@@ -851,7 +858,7 @@
         if (!same){
           if (!force && typing()) return;   // กำลังพิมพ์จำนวนในตะกร้า: ไม่วาดหน้าใหม่ทับ (ไม่อัปเดต odTag จึงลองใหม่รอบหน้า)
           setStatus('idle', '🔄 กำลังโหลด Excel จาก OneDrive...');
-          const buf = await odGet(base + '/content', true); if (!buf) return;
+          const buf = await odGet(base + '/content', true, interactive); if (!buf) return expired();
           applyFile(buf, {name: it.name, lastModified: lm, size: it.size}, force);
         }
         odTag = tag;
@@ -865,14 +872,16 @@
     try {
       odApp = new msal.PublicClientApplication({auth: {clientId: OD.clientId, authority: 'https://login.microsoftonline.com/' + OD.tenant, redirectUri: location.origin + location.pathname}, cache: {cacheLocation: 'localStorage'}});
       await odApp.initialize();
-      const res = await odApp.handleRedirectPromise();
-      odAcct = (res && res.account) || odApp.getAllAccounts()[0] || null;
-    } catch(e){   // ล็อกอินไม่ได้ ใช้ไฟล์ที่เลือกเองต่อ: ปิดโหมด Microsoft ในรอบนี้ ปุ่มจะกลายเป็น "เลือกไฟล์ Excel" ไม่ค้างเรียก MSAL ที่พัง
+    } catch(e){   // MSAL เริ่มต้นไม่ได้ (ใช้ไม่ได้จริง): ปิดโหมด Microsoft ในรอบนี้ ปุ่มจะกลายเป็น "เลือกไฟล์ Excel" ไม่ค้างเรียก MSAL ที่พัง
       odApp = null; odAcct = null; OD.clientId = '';
-      toast('⚠️ เข้าสู่ระบบ Microsoft ไม่สำเร็จ: ' + (e && e.message || e)); return false; }
+      toast('⚠️ ระบบเข้าสู่ระบบ Microsoft ใช้ไม่ได้ในตอนนี้: ' + (e && e.message || e)); return false; }
+    let res = null;
+    try { res = await odApp.handleRedirectPromise(); }
+    catch(e){ toast('⚠️ เข้าสู่ระบบ Microsoft ไม่สำเร็จ: ' + (e && e.message || e)); }   // กลับจากหน้า Microsoft แบบไม่สำเร็จ (กดยกเลิก/เลือกบัญชีผิด): MSAL ยังใช้ได้ คงโหมด Microsoft ไว้ให้กดล็อกอินใหม่ได้
+    odAcct = (res && res.account) || odApp.getAllAccounts()[0] || null;   // ใช้บัญชีที่ล็อกอินค้างไว้ต่อได้ แม้รอบนี้ล็อกอินไม่สำเร็จ
     if (!odAcct){ if (canPick && await loadHandle()) return false;   // เคยเลือกไฟล์ Excel เองไว้ (ตอนยังล็อกอินไม่ได้) อ่านไฟล์นั้นต่อ
       setStatus(S.data ? 'warn' : 'idle', S.data ? 'แสดงข้อมูลที่โหลดไว้ล่าสุด กดเข้าสู่ระบบเพื่อดึงราคาจาก OneDrive' : 'กดเข้าสู่ระบบ Microsoft เพื่อดึงราคาจาก OneDrive'); return true; }
-    await odLoad(false);
+    await odLoad(false, true);   // เพิ่งเปิดหน้า: ถ้าหมดอายุ พาไปล็อกอินได้เลย
     setInterval(() => { if (!document.hidden) odLoad(false); }, 60000);
     window.addEventListener('focus', () => odLoad(false));
     document.addEventListener('visibilitychange', () => { if (!document.hidden) odLoad(false); });
