@@ -14,7 +14,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="สั่งซื้อ M/W">
 <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link href="vendor/tailwind.css?v=f1f3fc33" rel="stylesheet">
+<link href="vendor/tailwind.css?v=e97baeb8" rel="stylesheet">
 <script src="vendor/xlsx.full.min.js"></script>
 <script src="vendor/msal-browser.min.js"></script>
 <style>
@@ -108,12 +108,12 @@
     </div>
     <div class="flex justify-between gap-2 text-xs text-slate-500"><span id="count"></span><span class="hidden md:inline">ลูกศร ▲▼ = เทียบกับรอบก่อนหน้าใน Excel</span></div>
     <div class="hidden md:block overflow-x-auto max-w-full border rounded-2xl">
-      <table class="w-full table-fixed text-sm min-w-[860px]">
+      <table class="w-full table-fixed text-sm lg:min-w-[860px]">
         <colgroup>
-          <col class="w-[12%]"><col class="w-[22%]"><col class="w-[10%]"><col class="w-[11%]"><col class="w-[13%]"><col class="w-[21%]"><col class="w-[11%]">
+          <col class="w-[12%]"><col class="w-[18%] lg:w-[22%]"><col class="w-[12%] lg:w-[10%]"><col class="w-[11%]"><col class="w-[15%] lg:w-[13%]"><col class="w-[18%] lg:w-[21%]"><col class="w-[14%] lg:w-[11%]">
         </colgroup>
         <thead class="bg-slate-50 text-slate-600 text-left">
-          <tr><th class="p-3">รหัส</th><th class="p-3">ชื่อสินค้า</th><th class="p-3">ขนาด</th><th class="p-3">ราคา Makro</th><th class="p-3">ราคา GoWholesale</th><th class="p-3">ร้านที่ถูกกว่า</th><th class="p-3"></th></tr>
+          <tr><th class="p-2 lg:p-3">รหัส</th><th class="p-2 lg:p-3">ชื่อสินค้า</th><th class="p-2 lg:p-3">ขนาด</th><th class="p-2 lg:p-3">ราคา Makro</th><th class="p-2 lg:p-3">ราคา GoWholesale</th><th class="p-2 lg:p-3">ร้านที่ถูกกว่า</th><th class="p-2 lg:p-3"></th></tr>
         </thead>
         <tbody id="tbody"></tbody>
       </table>
@@ -129,12 +129,12 @@
     </div>
     <div class="flex justify-between gap-2 text-xs text-slate-500"><span id="oCount"></span><span class="hidden md:inline">ราคาอ้างอิงจาก Excel (ไม่มีขายที่ Makro / GoWholesale)</span></div>
     <div class="hidden md:block overflow-x-auto max-w-full border rounded-2xl">
-      <table class="w-full table-fixed text-sm min-w-[860px]">
+      <table class="w-full table-fixed text-sm lg:min-w-[860px]">
         <colgroup>
-          <col class="w-[12%]"><col class="w-[22%]"><col class="w-[10%]"><col class="w-[24%]"><col class="w-[21%]"><col class="w-[11%]">
+          <col class="w-[12%]"><col class="w-[22%]"><col class="w-[12%] lg:w-[10%]"><col class="w-[19%] lg:w-[24%]"><col class="w-[21%]"><col class="w-[14%] lg:w-[11%]">
         </colgroup>
         <thead class="bg-slate-50 text-slate-600 text-left">
-          <tr><th class="p-3">รหัส</th><th class="p-3">ชื่อสินค้า</th><th class="p-3">ขนาด</th><th class="p-3">ราคาอ้างอิง</th><th class="p-3">ร้าน</th><th class="p-3"></th></tr>
+          <tr><th class="p-2 lg:p-3">รหัส</th><th class="p-2 lg:p-3">ชื่อสินค้า</th><th class="p-2 lg:p-3">ขนาด</th><th class="p-2 lg:p-3">ราคาอ้างอิง</th><th class="p-2 lg:p-3">ร้าน</th><th class="p-2 lg:p-3"></th></tr>
         </thead>
         <tbody id="oBody"></tbody>
       </table>
@@ -559,7 +559,7 @@
 
   // ================= labels =================
   function pillHtml(p, small){
-    const pad = small ? 'px-2 py-0.5' : 'px-3 py-1', diff = both(p) ? Math.abs(p.makroPrice - p.wholesalePrice) : 0, ch = cheaper(p);
+    const pad = small ? 'px-2 py-0.5' : 'px-3 py-1 max-lg:inline-block max-lg:whitespace-normal max-lg:rounded-2xl max-lg:px-2', diff = both(p) ? Math.abs(p.makroPrice - p.wholesalePrice) : 0, ch = cheaper(p);
     if (ch === 'other') return `<span class="rounded-full bg-amber-50 text-amber-700 ${pad} text-xs font-semibold">${p.refText ? 'ราคาอ้างอิง ' + esc(p.refText) : 'ยังไม่มีราคาเทียบ'}${p.shop ? ' · ' + esc(p.shop) : ''}</span>`;
     if (!both(p)) return ch === 'makro' ? `<span class="rounded-full bg-red-50 text-red-700 ${pad} text-xs font-semibold whitespace-nowrap">🔴 มีเฉพาะ Makro</span>` : `<span class="rounded-full bg-blue-50 text-blue-700 ${pad} text-xs font-semibold whitespace-nowrap">🔵 มีเฉพาะ GoWholesale</span>`;
     if (tie(p)) return `<span class="rounded-full bg-slate-100 text-slate-500 ${pad} text-xs font-semibold">ราคาเท่ากัน</span>`;
@@ -624,17 +624,17 @@
     $('#oCount').textContent = `แสดง ${rows.length} จาก ${all.length} รายการ`;
     // ใช้หน้าตาเดียวกับตารางเทียบราคา: หัวตาราง/แถวหมวด/ป้ายร้าน/ปุ่ม/การ์ดมือถือ
     const priceCell = p => p.refText ? `<div class="font-semibold">${esc(p.refText)}</div>` : '<span class="text-slate-400">ยังไม่มีราคา</span>';
-    const shopPill = (p, small) => `<span class="rounded-full bg-amber-50 text-amber-700 ${small ? 'px-2 py-0.5' : 'px-3 py-1'} text-xs font-semibold whitespace-nowrap">🟠 ${esc(shopLabel('other', p))}</span>`;
+    const shopPill = (p, small) => `<span class="rounded-full bg-amber-50 text-amber-700 ${small ? 'px-2 py-0.5' : 'px-3 py-1 max-lg:inline-block max-lg:whitespace-normal max-lg:rounded-2xl max-lg:px-2'} text-xs font-semibold whitespace-nowrap">🟠 ${esc(shopLabel('other', p))}</span>`;
     let lastCat = null;
     $('#oBody').innerHTML = rows.length ? rows.map(p => {
       const head = oCatF === 'all' && p.cat !== lastCat ? `<tr class="bg-slate-100"><td colspan="6" class="px-3 py-1.5 font-semibold text-slate-700">${esc(lastCat = p.cat)}</td></tr>` : '';
       return head + `<tr class="border-t">
-        <td class="p-2 md:p-3 text-slate-500 text-xs">${codes(p).map(esc).join('<br>') || '-'}</td>
-        <td class="p-2 md:p-3 font-semibold">${esc(p.name)}${p.brand?`<div class="text-xs font-normal text-slate-500">${esc(p.brand)}</div>`:''}${p.note?`<div class="text-xs font-normal text-amber-700">${ICO['ⓘ']}${esc(p.note)}</div>`:''}</td>
-        <td class="p-3 text-slate-600">${esc(p.spec || '-')}${unitLine(p)}</td>
-        <td class="p-2 md:p-3">${priceCell(p)}</td>
-        <td class="p-3">${shopPill(p)}</td>
-        <td class="p-2 md:p-3 whitespace-nowrap"><button data-act="order" data-id="${esc(p.id)}" class="bg-amber-600 text-white rounded-full px-3 py-1 font-semibold">+ สั่งซื้อ</button></td></tr>`;
+        <td class="p-2 lg:p-3 text-slate-500 text-xs">${codes(p).map(esc).join('<br>') || '-'}</td>
+        <td class="p-2 lg:p-3 font-semibold">${esc(p.name)}${p.brand?`<div class="text-xs font-normal text-slate-500">${esc(p.brand)}</div>`:''}${p.note?`<div class="text-xs font-normal text-amber-700">${ICO['ⓘ']}${esc(p.note)}</div>`:''}</td>
+        <td class="p-2 lg:p-3 text-slate-600">${esc(p.spec || '-')}${unitLine(p)}</td>
+        <td class="p-2 lg:p-3">${priceCell(p)}</td>
+        <td class="p-2 lg:p-3">${shopPill(p)}</td>
+        <td class="p-2 lg:p-3 whitespace-nowrap"><button data-act="order" data-id="${esc(p.id)}" class="bg-amber-600 text-white rounded-full px-3 py-1 font-semibold">+ สั่งซื้อ</button></td></tr>`;
     }).join('') : `<tr><td colspan="6" class="p-6 text-center text-slate-400">ไม่พบสินค้า</td></tr>`;
     lastCat = null;
     $('#oMobile').innerHTML = rows.length ? rows.map(p => {
@@ -658,13 +658,13 @@
       const cell = (st, val, prev) => val == null ? '<span class="text-slate-400">ไม่มีขาย</span>' : `<div class="${best(st)?'font-bold text-emerald-700':''}">${m2(val)}</div>${arrow(val, prev)}`;
       const head = catF === 'all' && p.cat !== lastCat ? `<tr class="bg-slate-100"><td colspan="7" class="px-3 py-1.5 font-semibold text-slate-700">${esc(lastCat = p.cat)}</td></tr>` : '';
       return head + `<tr class="border-t">
-        <td class="p-2 md:p-3 text-slate-500 text-xs">${codes(p).map(esc).join('<br>') || '-'}</td>
-        <td class="p-2 md:p-3 font-semibold">${esc(p.name)}${p.brand?`<div class="text-xs font-normal text-slate-500">${esc(p.brand)}</div>`:''}${p.note?`<div class="text-xs font-normal text-amber-700">${ICO['ⓘ']}${esc(p.note)}</div>`:''}</td>
-        <td class="p-3 text-slate-600">${esc(p.spec || '-')}${unitLine(p)}</td>
-        <td data-chart="${esc(p.id)}" class="p-2 md:p-3 cursor-help ${best('makro')?'bg-emerald-50':''}">${cell('makro', p.makroPrice, p.prevMakroPrice)}</td>
-        <td data-chart="${esc(p.id)}" class="p-2 md:p-3 cursor-help ${best('ws')?'bg-emerald-50':''}">${cell('ws', p.wholesalePrice, p.prevWholesalePrice)}</td>
-        <td class="p-3">${pillHtml(p)}</td>
-        <td class="p-2 md:p-3 whitespace-nowrap"><button data-act="order" data-id="${esc(p.id)}" class="${btnColor(p)} text-white rounded-full px-3 py-1 font-semibold">+ สั่งซื้อ</button></td></tr>`;
+        <td class="p-2 lg:p-3 text-slate-500 text-xs">${codes(p).map(esc).join('<br>') || '-'}</td>
+        <td class="p-2 lg:p-3 font-semibold">${esc(p.name)}${p.brand?`<div class="text-xs font-normal text-slate-500">${esc(p.brand)}</div>`:''}${p.note?`<div class="text-xs font-normal text-amber-700">${ICO['ⓘ']}${esc(p.note)}</div>`:''}</td>
+        <td class="p-2 lg:p-3 text-slate-600">${esc(p.spec || '-')}${unitLine(p)}</td>
+        <td data-chart="${esc(p.id)}" class="p-2 lg:p-3 cursor-help ${best('makro')?'bg-emerald-50':''}">${cell('makro', p.makroPrice, p.prevMakroPrice)}</td>
+        <td data-chart="${esc(p.id)}" class="p-2 lg:p-3 cursor-help ${best('ws')?'bg-emerald-50':''}">${cell('ws', p.wholesalePrice, p.prevWholesalePrice)}</td>
+        <td class="p-2 lg:p-3">${pillHtml(p)}</td>
+        <td class="p-2 lg:p-3 whitespace-nowrap"><button data-act="order" data-id="${esc(p.id)}" class="${btnColor(p)} text-white rounded-full px-3 py-1 font-semibold">+ สั่งซื้อ</button></td></tr>`;
     }).join('') : `<tr><td colspan="7" class="p-6 text-center text-slate-400">${none}</td></tr>`;
     lastCat = null;
     $('#mobileProducts').innerHTML = rows.length ? rows.map(p => {

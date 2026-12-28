@@ -590,6 +590,21 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ct = await cartAfter('1001', book([OIL(1001, 2001), big(1003, 2003)]), book([OIL(1001, 2001), big(1003, 2003)], [OIL(1003, 2003), big(1001, 2001)]));
   ok(ct.includes('1 ล.') && ct.includes('฿100') && !ct.includes('5 ล.'), 'ชื่อเดียวกันคนละขนาด รหัสสลับกัน: ยังเป็นขนาดเดิม', ct);
 
+  section('26. ย่อหน้าต่างบนคอม: ตารางต้องพอดีจอ ปุ่มสั่งซื้อต้องเห็นและกดได้');
+  page = await newPage(); await page.goto(BASE + '#local'); await page.waitForLoadState('networkidle');
+  await page.setInputFiles('#fileInput', { name: 'x.xlsx', mimeType: 'application/octet-stream', buffer: book([OIL(1001, 2001)], [[175361, 10005188, 'น้ำมันงา', '4 กก.', 1251]]) });
+  await page.waitForSelector('#tbody button');
+  for (const w of [768, 810, 900, 1000, 1023, 1024, 1280]) {
+    await page.setViewportSize({ width: w, height: 900 });
+    const r = await page.evaluate(() => { const b = document.querySelector('#tbody button'), box = b.closest('table').parentElement, x = b.getBoundingClientRect(), y = box.getBoundingClientRect();
+      const pill = b.closest('tr').children[5], ps = pill.firstElementChild.getBoundingClientRect();
+      return { over: box.scrollWidth - box.clientWidth, btn: x.width > 0 && x.right <= y.right, pill: ps.right <= x.left }; });
+    ok(r.over <= 0 && r.btn && r.pill, `กว้าง ${w}px: ไม่มีส่วนที่ถูกตัด`, r);
+  }
+  await page.setViewportSize({ width: 768, height: 900 }); await page.click('#tbody button');
+  ok((await txt(page, '#cartGrid')).includes('น้ำมันงา'), 'กว้าง 768px: กดปุ่มสั่งซื้อในตารางแล้วลงตะกร้า');
+  await page.ctx.close();
+
   await browser.close(); server.close();
   console.log(`\n==== ผ่าน ${pass} / ${pass + fail} ====`);
   if (fails.length) console.log('ไม่ผ่าน:\n - ' + fails.join('\n - '));
