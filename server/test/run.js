@@ -40,10 +40,16 @@ const options = (env = ENV, limit = 1000) => convertV4MiniflareOptions({
   assets: { directory: path.join(SERVER, 'public'), binding: 'ASSETS', assetConfig: { html_handling: 'none' }, routerConfig: { has_user_worker: true, invoke_user_worker_ahead_of_assets: true } } });
 
 // ตัวกลางหน้า worker (พอร์ต 8790 → 8791) ไว้จำลองเน็ตช้า
-let slow = 0, slowApi = true;
+let slow = 0, slowApi = true, rel = 0;   // rel = จำลองการปล่อยเวอร์ชันใหม่: ใส่เลขเวอร์ชันในหน้าเว็บและ CSS
 require('http').createServer(async (q, r) => {
   if (slow && (slowApi || !/^\/(api|login)/.test(q.url))) await new Promise(k => setTimeout(k, slow));
-  const up = require('http').request({ port: 8791, host: '127.0.0.1', path: q.url, method: q.method, headers: q.headers }, u => { r.writeHead(u.statusCode, u.headers); u.pipe(r); });
+  if (rel) for (const h of ['accept-encoding', 'if-none-match']) delete q.headers[h];
+  const up = require('http').request({ port: 8791, host: '127.0.0.1', path: q.url, method: q.method, headers: q.headers }, async u => {
+    const css = q.url.startsWith('/vendor/tailwind.css'), page = q.url === '/' && u.statusCode === 200;
+    if (!rel || !(css || page)){ r.writeHead(u.statusCode, u.headers); return u.pipe(r); }
+    const n = rel; let b = ''; u.setEncoding('utf8'); for await (const c of u) b += c;
+    b = css ? b + `:root{--rel:${n}}` : b.replace('<html', `<html data-rel="${n}"`).replace(/tailwind\.css\?v=\w+/, 'tailwind.css?v=rel' + n);
+    r.writeHead(200, { 'content-type': u.headers['content-type'], 'cache-control': css ? 'max-age=600' : 'no-store' }); r.end(b); });
   up.on('error', () => r.destroy()); q.pipe(up);
 }).listen(8790);
 
@@ -59,7 +65,7 @@ require('http').createServer(async (q, r) => {
   for (const p of ['', 'index.html']){ const r = await get(p), t = await r.text(); ok(r.status === 401 && t.includes('type="password"') && !t.includes('mw-server'), `/${p} ได้หน้าใส่รหัสผ่าน`, r.status); }
   for (const p of ['api/meta', 'api/file']) ok((await get(p)).status === 401, `/${p} ตอบ 401`);
   ok(ms.calls.length === 0, 'ไม่มีคำขอไป Microsoft เลย');
-  for (const p of ['vendor/tailwind.css', 'vendor/xlsx.full.min.js', 'manifest.webmanifest', 'icons/icon-192.png', 'sw.js']) ok((await get(p)).status === 200, `/${p} โหลดได้`);
+  for (const p of ['vendor/tailwind.css', 'vendor/tailwind.css?v=abc', 'vendor/xlsx.full.min.js', 'manifest.webmanifest', 'icons/icon-192.png', 'sw.js']) ok((await get(p)).status === 200, `/${p} โหลดได้`);
   let r = await signIn('ผิด'); ok(r.status === 401 && !r.headers.get('set-cookie') && (await r.text()).includes('ไม่ถูกต้อง'), 'รหัสผิด: ไม่ให้เข้า');
   const future = Date.now() + 1e9;
   ok((await get('api/meta', { headers: { cookie: `mw_s=${future}.ปลอม`.replace('ปลอม', 'x'.repeat(43)) } })).status === 401, 'คุกกี้ปลอม: ไม่ให้เข้า');
@@ -154,6 +160,22 @@ require('http').createServer(async (q, r) => {
   slowApi = false; await page.goto(BASE, { waitUntil: 'commit' });
   ok(await page.waitForSelector('input[type=password]', { timeout: 20000 }).then(() => true, () => false) && navs <= 2, 'เน็ตช้าและรหัสผ่านหมดอายุ: ไปหน้าใส่รหัสผ่านครั้งเดียว ไม่วน', navs);
   page.off('framenavigated', count); slow = 0; slowApi = true; await enter(); await status('เชื่อมกับ');
+
+  section('6c. ปล่อยเวอร์ชันใหม่ (PR 9): หน้าเว็บกับ CSS มาคู่กันในเวอร์ชันเซิร์ฟเวอร์');
+  const ctx3 = await browser.newContext(), p3 = await ctx3.newPage();   // ไม่ดักคำขอ เพราะ Playwright จะปิดแคชของเบราว์เซอร์
+  const pair = () => p3.evaluate(() => document.documentElement.dataset.rel + '/' + getComputedStyle(document.documentElement).getPropertyValue('--rel').trim());
+  const reopen = async () => { await p3.goto('about:blank'); await p3.goto(BASE, { waitUntil: 'commit' }); await p3.waitForFunction(() => window.__wm, null, { timeout: 30000 }); };
+  rel = 1; await p3.goto(BASE); await p3.fill('input[type=password]', mfPw); await p3.click('button'); await p3.waitForFunction(() => window.__wm);
+  await p3.evaluate(() => navigator.serviceWorker.ready); await reopen();
+  ok(await pair() === '1/1', 'เวอร์ชัน 1: คู่กัน', await pair());
+  rel = 2; await reopen(); ok(await pair() === '2/2', 'เวอร์ชัน 2 ขณะ CSS เก่าค้างในแคช: ได้คู่ใหม่', await pair());
+  rel = 3; slow = 4000; await reopen(); const slowPair = await pair(); slow = 0;
+  ok(slowPair === '2/2', 'เน็ตช้า: เปิดคู่เดิม', slowPair);
+  const saved = () => p3.evaluate(async () => ((await (await caches.match('./')).text()).match(/data-rel="(\d)"/) || [])[1]);
+  for (let i = 0; i < 75 && await saved() !== '3'; i++) await p3.waitForTimeout(200);   // เวอร์ชันใหม่โหลดต่อเบื้องหลัง
+  await ctx3.setOffline(true); await reopen();
+  ok(await pair() === '3/3' && await p3.evaluate(() => !!document.querySelector('meta[name="mw-server"]')), 'ไม่มีเน็ต: เปิดคู่ใหม่จากสำเนา และยังเป็นโหมดเซิร์ฟเวอร์', await pair());
+  rel = 0; await ctx3.close();
 
   section('7. เปลี่ยนรหัสผ่านเว็บ');
   mfPw = 'ใหม่'; await mf.setOptions(options({ ...ENV, SITE_PASSWORD: mfPw }));
